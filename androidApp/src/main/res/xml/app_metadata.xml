@@ -7,6 +7,7 @@ Operational patterns:
 - Most stop names cover a stop on each side of the road; 'towards' says which way its buses go.
 - To find stops near a place, pass the place's name to 'findNearbyStops' rather than guessing coordinates. For stops near the user, pass 'nearMe' as true; the app uses the device's location.
 - 'listSavedStops' returns the stops the user has saved in the app, for questions about 'my stops'.
+- 'openStop' shows a stop in the app, with its next buses. It takes one stop: where a name covers several, pass the number of the one the user means.
 Constraints:
 - Departure times are live and change minute to minute; fetch them again rather than reusing earlier results.
 - Only Galway city services are covered." />

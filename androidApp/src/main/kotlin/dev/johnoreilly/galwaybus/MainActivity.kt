@@ -1,6 +1,7 @@
 package dev.johnoreilly.galwaybus
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,6 +9,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import dev.johnoreilly.galwaybus.agent.AskGalwayBusAction
 import dev.johnoreilly.galwaybus.agent.GalwayBusAgentViewModel
@@ -18,6 +22,9 @@ import kotlinx.coroutines.CompletableDeferred
 class MainActivity : ComponentActivity() {
 
     private val agentViewModel: GalwayBusAgentViewModel by viewModels()
+
+    // A stop an assistant asked to open (the openStop AppFunction's intent), until the app shows it.
+    private var stopToOpen by mutableStateOf<String?>(null)
 
     // Bridges the one-shot permission dialog (an Activity concern) to the shared LocationProvider's
     // suspend request. Only one request is ever in flight at a time.
@@ -61,7 +68,23 @@ class MainActivity : ComponentActivity() {
             deferred.await()
         }
 
-        setContent { App(extraActions = { AskGalwayBusAction(agentViewModel) }) }
+        // Only a fresh launch: after rotation the stop's sheet is already showing, or was closed.
+        if (savedInstanceState == null) stopToOpen = OpenStopIntent.stopRef(intent)
+
+        setContent {
+            App(
+                extraActions = { AskGalwayBusAction(agentViewModel) },
+                stopToOpen = stopToOpen,
+                onStopOpened = { stopToOpen = null },
+            )
+        }
+    }
+
+    // The app was already running: the openStop intent is single-top, so it arrives here.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        OpenStopIntent.stopRef(intent)?.let { stopToOpen = it }
     }
 }
 

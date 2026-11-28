@@ -28,9 +28,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** State of the "stops near me" screen. */
 sealed interface NearbyState {
@@ -314,6 +316,16 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
                 isLoadingMapStop = false
             }
         }
+    }
+
+    /**
+     * Shows the departures sheet for the stop with [stopRef], as [selectMapStop] does, once the
+     * stop list has loaded: a launch to open a stop arrives before it has. Does nothing if the
+     * list can't be loaded or the stop isn't in it.
+     */
+    suspend fun openStop(stopRef: String) {
+        val stops = withTimeoutOrNull(OPEN_STOP_TIMEOUT_MS) { _allStops.first { it.isNotEmpty() } } ?: return
+        stops.firstOrNull { it.stop_ref == stopRef }?.let { selectMapStop(it) }
     }
 
     fun clearMapStop() {
@@ -657,6 +669,7 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
 
     private companion object {
         const val NEARBY_STOP_LIMIT = 20
+        const val OPEN_STOP_TIMEOUT_MS = 15_000L
         /** Diagnostics for the bus feed. Prefixed so it can be grepped out of a device log. */
         fun logDebug(message: String) = println("GalwayBus/BusFeed: $message")
         val GALWAY_CENTRE = UserLocation(53.2743, -9.0488)
