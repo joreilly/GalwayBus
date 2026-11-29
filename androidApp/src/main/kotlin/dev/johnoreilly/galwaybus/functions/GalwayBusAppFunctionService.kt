@@ -1,6 +1,7 @@
 package dev.johnoreilly.galwaybus.functions
 
 import android.Manifest
+import android.app.PendingIntent
 import android.content.pm.PackageManager
 import android.location.Address
 import android.location.Geocoder
@@ -16,6 +17,7 @@ import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
 import dev.johnoreilly.galwaybus.GalwayBusPrefs
 import dev.johnoreilly.galwaybus.GalwayBusRepository
+import dev.johnoreilly.galwaybus.OpenStopIntent
 import dev.johnoreilly.galwaybus.location.LocationController
 import dev.johnoreilly.galwaybus.location.LocationProvider
 import dev.johnoreilly.galwaybus.location.LocationResult
@@ -201,6 +203,38 @@ abstract class BaseGalwayBusAppFunctionService : AppFunctionService() {
         if (saved.isEmpty()) return@withContext emptyList()
         val byRef = stops().associateBy { it.stop_ref }
         saved.mapNotNull { byRef[it.stopRef]?.toResponse(distanceMetres = null) }
+    }
+
+    /**
+     * Opens a stop in the GalwayBus app, on a screen with its next buses and a button to save it.
+     *
+     * @param stop The stop: the number shown on it, or its name ("Galway Cathdrl") when only one
+     *   stop has that name. Most names cover a stop on each side of the road, each with its own
+     *   number.
+     * @return The stop, and the intent that opens it in the app.
+     */
+    @AppFunctionDeclaration(isDescribedByKDoc = true)
+    suspend fun openStop(stop: String): OpenStopResponse = withContext(Dispatchers.IO) {
+        val matches = resolveStops(stop)
+        val target = when (matches.size) {
+            0 -> throw AppFunctionElementNotFoundException("No stop called '$stop'.")
+            1 -> matches.single()
+            // A screen shows one stop; picking a side of the road for the user could show buses
+            // going the wrong way.
+            else -> throw AppFunctionInvalidArgumentException(
+                "'$stop' is ${matches.size} stops. Give one of their numbers: " +
+                    matches.joinToString { s -> s.stop_id + (s.direction?.let { " (towards $it)" } ?: "") } + "."
+            )
+        }
+        OpenStopResponse(
+            stop = target.toResponse(distanceMetres = null),
+            intentToOpen = PendingIntent.getActivity(
+                applicationContext,
+                0,
+                OpenStopIntent.create(applicationContext, target.stop_ref),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ),
+        )
     }
 
     /**
@@ -414,6 +448,15 @@ data class DepartureResponse(
      * when this is the timetabled time only.
      */
     val minutesLate: Int?,
+)
+
+/** A stop, and how to show it in the app. */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class OpenStopResponse(
+    /** The stop that opens. */
+    val stop: StopResponse,
+    /** Opens the stop in GalwayBus, showing its next buses. */
+    val intentToOpen: PendingIntent,
 )
 
 internal fun Stop.toResponse(distanceMetres: Int?) = StopResponse(

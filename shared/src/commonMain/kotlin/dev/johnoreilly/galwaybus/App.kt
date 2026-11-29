@@ -128,11 +128,24 @@ private val GalwayDarkColors = darkColorScheme(
 /**
  * @param extraActions Extra buttons for the main screen's top app bar, ahead of Settings. Android
  *   uses it for "Ask GalwayBus", which needs Android-only APIs.
+ * @param stopToOpen The stop_ref of a stop to show the departures of, when the app is launched
+ *   for one (on Android, by an assistant through the openStop AppFunction).
+ * @param onStopOpened Called once [stopToOpen] has been handled, so it isn't shown again.
  */
 @Composable
-fun App(extraActions: @Composable () -> Unit = {}) {
+fun App(
+    extraActions: @Composable () -> Unit = {},
+    stopToOpen: String? = null,
+    onStopOpened: () -> Unit = {},
+) {
     val repository = remember { GalwayBusRepository() }
     val viewModel = viewModel { GalwayBusViewModel(repository) }
+    LaunchedEffect(stopToOpen) {
+        if (stopToOpen != null) {
+            viewModel.openStop(stopToOpen)
+            onStopOpened()
+        }
+    }
     var showSettings by remember { mutableStateOf(false) }
     val darkTheme = when (viewModel.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()

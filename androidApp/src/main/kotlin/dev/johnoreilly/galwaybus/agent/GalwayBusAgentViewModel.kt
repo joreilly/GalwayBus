@@ -9,6 +9,7 @@ import com.google.mlkit.genai.agent.Agent
 import com.google.mlkit.genai.agent.AgentEvent
 import com.google.mlkit.genai.agent.AgentRunner
 import com.google.mlkit.genai.agent.AgentSession
+import com.google.mlkit.genai.agent.AppFunctionAgentTools
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Content
@@ -49,14 +50,22 @@ class GalwayBusAgentViewModel(application: Application) : AndroidViewModel(appli
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    private val agent = Agent.builder()
-        .setName("GalwayBus")
-        .setInstructions(INSTRUCTIONS)
-        // Tools are discovered from the app's AppFunctions (getDepartures, findStops,
-        // findNearbyStops, listRoutes, listSavedStops); nothing is declared twice.
-        .enableAppFunctions(true)
-        .setMaxTurns(8)
-        .build()
+    /**
+     * The agent, with the app's AppFunctions as its tools (getDepartures, findStops,
+     * findNearbyStops, listRoutes, listSavedStops), so nothing is declared twice. All but
+     * openStop: it opens the app for an assistant, and here the user is already in it.
+     */
+    private suspend fun buildAgent(): Agent {
+        val tools = AppFunctionAgentTools.discover(getApplication<Application>())
+            .filterNot { it.name.endsWith("openStop") }
+        Log.i(TAG, "Agent tools: ${tools.joinToString { it.name }}")
+        return Agent.builder()
+            .setName("GalwayBus")
+            .setInstructions(INSTRUCTIONS)
+            .addTools(tools)
+            .setMaxTurns(8)
+            .build()
+    }
 
     // Created on first use, after the model is known to be available. The session keeps the
     // conversation history; living in the ViewModel, it survives rotation.
@@ -114,7 +123,7 @@ class GalwayBusAgentViewModel(application: Application) : AndroidViewModel(appli
         _messages.update { it + ChatMessage.User(text) + ChatMessage.Agent() }
         viewModelScope.launch {
             try {
-                val session = session ?: AgentRunner(getApplication(), agent).let { newRunner ->
+                val session = session ?: AgentRunner(getApplication(), buildAgent()).let { newRunner ->
                     runner = newRunner
                     newRunner.getOrCreateSession(SESSION_ID).also { session = it }
                 }
