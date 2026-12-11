@@ -1,6 +1,6 @@
 # GalwayBus
 
-![kotlin-version](https://img.shields.io/badge/kotlin-2.4.0-blue?logo=kotlin)
+![kotlin-version](https://img.shields.io/badge/kotlin-2.5.0-blue?logo=kotlin)
 
 GalwayBus shows live bus times for Galway city: real-time departures for your saved stops,
 stops near you, live on-map bus tracking with a journey timeline, and network-wide stop search.
