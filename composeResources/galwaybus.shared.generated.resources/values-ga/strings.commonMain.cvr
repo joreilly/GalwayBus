@@ -12,7 +12,9 @@ string|cd_add_favourite|Q3VpciBsZWlzIG5hIGNlYW7DoWlu
 string|cd_back_to_routes|QXIgYWlzIGdvIGJlYWxhw60=
 string|cd_back|QXIgYWlz
 string|cd_clear_search|R2xhbiBhbiBjdWFyZGFjaA==
+string|cd_collapse|TGFnaGRhaWdo
 string|cd_exit_search|RsOhZyBhbiBjdWFyZGFjaA==
+string|cd_expand|TGVhdGhuYWlnaA==
 string|cd_more_options|VHVpbGxlYWRoIHJvZ2hhbm5h
 string|cd_refresh_bus_positions|QXRobnVhaWdoIHN1w61vbWhhbm5hIG5hIG1idXNhbm5h
 string|cd_refresh_departures|QXRobnVhaWdoIGltZWFjaHRhw60=
@@ -21,7 +23,6 @@ string|cd_refresh_positions|QXRobnVhaWdoIHN1w61vbWhhbm5h
 string|cd_remove_favourite|QmFpbiBkZSBuYSBjZWFuw6Fpbg==
 string|cd_track_this_bus|TG9yZyBhbiBidXMgc2Vv
 string|close|RMO6bg==
-string|countdown_hours_min|JTEkZHUgJTIkZG7Ds2lt
 string|countdown_min|JTEkZCBuw7NpbQ==
 string|direction_numbered|VHJlbyAlMSRk
 string|distance_km|JTEkcyBrbQ==
@@ -30,15 +31,16 @@ string|due|QWcgdGVhY2h0
 string|early_suffix|IChsdWF0aCk=
 string|enable_location|Q3VtYXNhaWdoIHN1w61vbWg=
 string|finding_stops|U3RhZGFubmEgaW4gYWljZSBsZWF0IMOhIGxvcmfigKY=
-string|gutter_hours_min|JTEkZHUgJTIkZOKAsg==
-string|gutter_min|JTEkZOKAsg==
 string|language_english|RW5nbGlzaA==
 string|language_irish|R2FlaWxnZQ==
 string|language_system|RGVmYXVsdCBhbiBjaMOzcmFpcw==
 string|language|VGVhbmdh
 string|last_updated_retrying|TnVhc2hvbnJhaXRoZSAlMSRzIOKAlCBhZyBhdHJpYWls
 string|late_suffix|IChkw6lhbmFjaCk=
+string|live_feed_unavailable_detail|SXMgZMOzY2hhIGdvIGJoZnVpbCBuYSBidXNhbm5hIGFnIHJpdGgg4oCUIG7DrWxpbWlkIGluIGFubiB0ZWFjaHQgYXIgYW4gdHNlaXJiaMOtcyByaWFuYWl0aGUuIEFnIGF0cmlhaWwu
+string|live_feed_unavailable|TsOtbCBmb3RoYSBiZW8gbmEgbWJ1c2FubmEgYXIgZsOhaWw=
 string|live_position|U3XDrW9taCBiZW8=
+string|live_time|QW0gYmVv
 string|loading_departures|SW1lYWNodGHDrSDDoSBsw7Nkw6FpbOKApg==
 string|loading_live_buses|QnVzYW5uYSBiZW8gw6EgbMOzZMOhaWzigKY=
 string|location_permission_body|Q2VhZGFpZ2ggcm9jaHRhaW4gYXIgZG8gc2h1w61vbWggY2h1biBuYSBzdGFkYW5uYSBidXMgaXMgZ2FpcmUgZHVpdCBhIGZoZWljZcOhaWwu
@@ -52,6 +54,7 @@ string|no_saved_stops_body|Q3VhcmRhaWdoIHN0YWQgdGh1YXMgYWd1cyB0YXDDoWlsIGFuIHLDq
 string|no_saved_stops|TsOtbCBhb24gc3RhZCBzw6FiaMOhaWx0ZSBmw7Nz
 string|no_stops_match|TsOtbCBhb24gc3RhZCBhZyB0ZWFjaHQgbGVpcyBzZW8=
 string|not_available|Ti9B
+string|not_live_positions|TsOtIGJlbyDigJQgbmEgc3XDrW9taGFubmEgaXMgZMOpYW5hw60gYSBiaMOtIGFyIGVvbGFz
 string|ok|VHVndGhh
 string|on_time|SW4gYW0=
 string|position_updated|U3XDrW9taCBudWFzaG9ucmFpdGhlICUxJHM=
@@ -85,6 +88,7 @@ string|title_scan_a_stop|U2NhbiBzdGFk
 string|towards|SSBkdHJlbyAlMSRz
 string|track_bus|TG9yZyBCdXM=
 string|updated|TnVhc2hvbnJhaXRoZSAlMSRz
+string|updating|w4EgbnVhc2hvbnLDuuKApg==
 string|version|TGVhZ2FuICUxJHM=
 string|view_map|TMOpYXJzY8OhaWw=
 string|view_stops|U3RhZGFubmE=

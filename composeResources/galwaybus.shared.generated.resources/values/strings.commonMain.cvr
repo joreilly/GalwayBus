@@ -12,7 +12,9 @@ string|cd_add_favourite|QWRkIGZhdm91cml0ZQ==
 string|cd_back_to_routes|QmFjayB0byByb3V0ZXM=
 string|cd_back|QmFjaw==
 string|cd_clear_search|Q2xlYXIgc2VhcmNo
+string|cd_collapse|Q29sbGFwc2U=
 string|cd_exit_search|RXhpdCBzZWFyY2g=
+string|cd_expand|RXhwYW5k
 string|cd_more_options|TW9yZSBvcHRpb25z
 string|cd_refresh_bus_positions|UmVmcmVzaCBidXMgcG9zaXRpb25z
 string|cd_refresh_departures|UmVmcmVzaCBkZXBhcnR1cmVz
@@ -21,7 +23,6 @@ string|cd_refresh_positions|UmVmcmVzaCBwb3NpdGlvbnM=
 string|cd_remove_favourite|UmVtb3ZlIGZhdm91cml0ZQ==
 string|cd_track_this_bus|VHJhY2sgdGhpcyBidXM=
 string|close|Q2xvc2U=
-string|countdown_hours_min|JTEkZGggJTIkZG1pbg==
 string|countdown_min|JTEkZCBtaW4=
 string|direction_numbered|RGlyZWN0aW9uICUxJGQ=
 string|distance_km|JTEkcyBrbQ==
@@ -30,15 +31,16 @@ string|due|RHVl
 string|early_suffix|IChlYXJseSk=
 string|enable_location|RW5hYmxlIGxvY2F0aW9u
 string|finding_stops|RmluZGluZyBzdG9wcyBuZWFyIHlvdeKApg==
-string|gutter_hours_min|JTEkZGggJTIkZOKAsg==
-string|gutter_min|JTEkZOKAsg==
 string|language_english|RW5nbGlzaA==
 string|language_irish|R2FlaWxnZQ==
 string|language_system|U3lzdGVtIGRlZmF1bHQ=
 string|language|TGFuZ3VhZ2U=
 string|last_updated_retrying|TGFzdCB1cGRhdGVkICUxJHMg4oCUIHJldHJ5aW5n
 string|late_suffix|IChsYXRlKQ==
+string|live_feed_unavailable_detail|QnVzZXMgYXJlIHByb2JhYmx5IHJ1bm5pbmcg4oCUIHdlIGp1c3QgY2FuXCd0IHJlYWNoIHRoZSB0cmFja2luZyBzZXJ2aWNlLiBSZXRyeWluZy4=
+string|live_feed_unavailable|TGl2ZSBidXMgZmVlZCB1bmF2YWlsYWJsZQ==
 string|live_position|TGl2ZSBwb3NpdGlvbg==
+string|live_time|TGl2ZSB0aW1l
 string|loading_departures|TG9hZGluZyBkZXBhcnR1cmVz4oCm
 string|loading_live_buses|TG9hZGluZyBsaXZlIGJ1c2Vz4oCm
 string|location_permission_body|QWxsb3cgbG9jYXRpb24gYWNjZXNzIHRvIHNlZSB0aGUgYnVzIHN0b3BzIGNsb3Nlc3QgdG8geW91Lg==
@@ -52,6 +54,7 @@ string|no_saved_stops_body|U2VhcmNoIGZvciBhIHN0b3AgYWJvdmUgYW5kIHRhcCBpdHMgc3Rhc
 string|no_saved_stops|Tm8gc2F2ZWQgc3RvcHMgeWV0
 string|no_stops_match|Tm8gc3RvcHMgbWF0Y2g=
 string|not_available|Ti9B
+string|not_live_positions|Tm90IGxpdmUg4oCUIGxhc3Qga25vd24gcG9zaXRpb25z
 string|ok|T0s=
 string|on_time|T24gdGltZQ==
 string|position_updated|UG9zaXRpb24gdXBkYXRlZCAlMSRz
@@ -85,6 +88,7 @@ string|title_scan_a_stop|U2NhbiBhIHN0b3A=
 string|towards|VG93YXJkcyAlMSRz
 string|track_bus|VHJhY2sgQnVz
 string|updated|VXBkYXRlZCAlMSRz
+string|updating|VXBkYXRpbmfigKY=
 string|version|VmVyc2lvbiAlMSRz
 string|view_map|TWFw
 string|view_stops|U3RvcHM=
