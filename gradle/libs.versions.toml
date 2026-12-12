@@ -6,7 +6,7 @@ mlkit-text = "16.0.1"
 # alpha13. beta01 moved AppFunctionName out of the metadata package, so agent tool discovery fails
 # with NoSuchMethodError on anything newer. Move both together once ML Kit ships a new agent.
 androidx-appfunctions = "1.0.0-alpha13"
-mlkit-genai-agent = "1.0.0-alpha1"
+mlkit-genai-agent = "1.0.0-alpha2"
 markdownRenderer = "0.46.0"
 ksp = "2.3.14"
 android-compileSdk = "37"
