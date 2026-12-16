@@ -1,4 +1,5 @@
 import dev.johnoreilly.galwaybus.GalwayBusRepository
+import dev.johnoreilly.galwaybus.shownDelaySeconds
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.modelcontextprotocol.kotlin.sdk.server.Server
@@ -155,7 +156,7 @@ fun configureServer(): Server {
                 val header = if (result.stale) listOf("(live feed unavailable — times below are not current)") else emptyList()
                 header + departures.map {
                     val live = if (it.vehicleId != null) " [live]" else ""
-                    val delay = it.delaySeconds?.let(::delayLabel) ?: ""
+                    val delay = it.shownDelaySeconds?.let(::delayLabel) ?: ""
                     "${it.timetable_id} → ${it.display_name} at ${it.depart_timestamp ?: "scheduled"}$live$delay"
                 }
             }

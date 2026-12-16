@@ -76,6 +76,15 @@ class StopMatchingTest {
     }
 
     @Test
+    fun `an implausibly early figure is left out`() {
+        val now = Instant.parse("2026-12-16T15:41:00Z")
+        val departure = DepartureTime("An Phairc Mhor", "401", "2026-12-16T15:43:59Z", delaySeconds = -6631)
+        val response = departure.toResponse(eyreSquare, now)!!
+        assertEquals(3, response.minutesAway)
+        assertNull(response.minutesLate)
+    }
+
+    @Test
     fun `departure without a time is dropped`() {
         assertNull(DepartureTime("Rahoon", "405").toResponse(eyreSquare, Instant.now()))
     }

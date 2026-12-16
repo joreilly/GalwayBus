@@ -52,3 +52,16 @@ internal fun departureWhen(departTimestamp: String?, now: Instant, zone: TimeZon
  * time is just the schedule, and the list shouldn't present it as though a bus were being tracked.
  */
 internal val DepartureTime.isLive: Boolean get() = delaySeconds != null
+
+/** Further ahead of the timetable than this, an "early" figure is taken as wrong. */
+private const val MAX_PLAUSIBLE_EARLY_SECONDS = 10 * 60
+
+/**
+ * The lateness to show, or null when there's none worth showing: no real-time reading, or one that
+ * says the bus is implausibly early. NTA sometimes logs a bus into a later trip than the one it's
+ * driving, which comes out as "110 min early" (401 #1265, 2026-12-16). The predicted time can still
+ * be right for where the bus is, so the departure stays live; only the comparison with the
+ * timetable is dropped. Large *late* figures are left alone, because buses really do run that late.
+ */
+val DepartureTime.shownDelaySeconds: Int?
+    get() = delaySeconds?.takeIf { it >= -MAX_PLAUSIBLE_EARLY_SECONDS }

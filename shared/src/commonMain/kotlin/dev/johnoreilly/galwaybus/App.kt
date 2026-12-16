@@ -439,7 +439,7 @@ fun DepartureTime.countdownLabel(nowMs: Long): String =
 @Composable
 fun DepartureTime.departureLabel(nowMs: Long): String {
     val countdown = countdownLabel(nowMs)
-    val delaySeconds = delaySeconds ?: return countdown
+    val delaySeconds = shownDelaySeconds ?: return countdown
     val suffix = when {
         delaySeconds > 30 -> stringResource(Res.string.late_suffix)
         delaySeconds < -30 -> stringResource(Res.string.early_suffix)
@@ -1367,7 +1367,7 @@ private fun TrackingInfoCard(
 ) {
     departure ?: return
 
-    val delaySeconds = departure.delaySeconds
+    val delaySeconds = departure.shownDelaySeconds
     val statusText = when {
         delaySeconds == null -> null
         delaySeconds > 30 -> stringResource(Res.string.min_late, (delaySeconds + 30) / 60)
@@ -1830,12 +1830,15 @@ fun RouteBadge(route: String, large: Boolean) {
 }
 
 @Composable
-private fun departureCountdownColor(delaySeconds: Int?): Color = when {
+private fun departureCountdownColor(departure: DepartureTime): Color {
     // Timetable only: muted, so it doesn't read with the confidence of a tracked bus.
-    delaySeconds == null -> MaterialTheme.colorScheme.onSurfaceVariant
-    delaySeconds > 30 -> MaterialTheme.colorScheme.error
-    delaySeconds < -30 -> onTimeGreen()
-    else -> MaterialTheme.colorScheme.primary
+    if (!departure.isLive) return MaterialTheme.colorScheme.onSurfaceVariant
+    val delaySeconds = departure.shownDelaySeconds ?: 0
+    return when {
+        delaySeconds > 30 -> MaterialTheme.colorScheme.error
+        delaySeconds < -30 -> onTimeGreen()
+        else -> MaterialTheme.colorScheme.primary
+    }
 }
 
 /**
@@ -1845,7 +1848,7 @@ private fun departureCountdownColor(delaySeconds: Int?): Color = when {
  */
 @Composable
 private fun DepartureTimeText(departure: DepartureTime, nowMs: Long, style: TextStyle) {
-    val color = departureCountdownColor(departure.delaySeconds)
+    val color = departureCountdownColor(departure)
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (departure.isLive) {
             Icon(
