@@ -5,6 +5,7 @@ import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -59,5 +60,17 @@ class DepartureDisplayTest {
         assertTrue(dep(0).isLive, "On time according to the feed is still live")
         assertTrue(dep(240).isLive)
         assertFalse(dep(null).isLive, "No delay reading means timetable only")
+    }
+
+    @Test
+    fun `an implausibly early figure is not shown but the departure stays live`() {
+        fun dep(delay: Int?) = DepartureTime(display_name = "City", timetable_id = "401", delaySeconds = delay)
+        // 401 #1265, 2026-12-16: logged into a trip due to start an hour later.
+        assertNull(dep(-6631).shownDelaySeconds)
+        assertTrue(dep(-6631).isLive)
+        assertNull(dep(-601).shownDelaySeconds)
+        assertEquals(-600, dep(-600).shownDelaySeconds)
+        assertEquals(2487, dep(2487).shownDelaySeconds, "Buses do run 40 minutes late")
+        assertNull(dep(null).shownDelaySeconds)
     }
 }
