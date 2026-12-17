@@ -14,5 +14,5 @@ plugins {
 // The browser app never loads ws (it uses the browser's own WebSocket), but override it to a fixed
 // release so the lock stops carrying the vulnerable version. Drop this once Ktor bumps ws itself.
 plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin> {
-    the<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension>().resolution("ws", "8.22.0")
+    the<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension>().resolution("ws", "8.23.3")
 }
