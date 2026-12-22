@@ -59,6 +59,9 @@ class GalwayBusAgentViewModel(application: Application) : AndroidViewModel(appli
         val tools = AppFunctionAgentTools.discover(getApplication<Application>())
             .filterNot { it.name.endsWith("openStop") }
         Log.i(TAG, "Agent tools: ${tools.joinToString { it.name }}")
+        // Discovery returns nothing rather than failing when ML Kit and AppFunctions don't match
+        // (1.1.127). Without tools the model can only make answers up, so say so instead.
+        check(tools.isNotEmpty()) { "Couldn't load GalwayBus's bus lookups, so it can't answer right now." }
         return Agent.builder()
             .setName("GalwayBus")
             .setInstructions(INSTRUCTIONS)
