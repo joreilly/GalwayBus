@@ -84,6 +84,20 @@
     <string name="live_position">Live position</string>
     <string name="position_updated">Position updated %1$s</string>
 
+    <!-- Bus alerts -->
+    <string name="notify_me">Notify me</string>
+    <string name="notify_before">%1$d min before</string>
+    <string name="notifying">Notifying you %1$d min before</string>
+    <string name="stop_notifying">Stop</string>
+    <string name="notifications_blocked">Turn on notifications for Galway Bus in Settings</string>
+    <string name="timetabled">Timetabled</string>
+    <string name="bus_alert_away">%1$s is %2$d min from %3$s</string>
+    <string name="bus_alert_due">%1$s is due at %2$s</string>
+    <string name="bus_alert_lost">Can’t follow the %1$s any more</string>
+    <string name="bus_alert_lost_body">Check the app for the latest times</string>
+    <string name="channel_bus_countdown">Bus countdown</string>
+    <string name="channel_bus_alerts">Bus alerts</string>
+
     <!-- Favourites -->
     <string name="search_all_stops">Search all stops</string>
     <string name="no_saved_stops">No saved stops yet</string>

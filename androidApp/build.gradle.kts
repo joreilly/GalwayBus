@@ -68,6 +68,7 @@ dependencies {
     implementation(projects.shared)
 
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.ktx)
 
     // Ask GalwayBus: AppFunctions (also exposed to the system's assistants) and the on-device
     // ML Kit agent that uses them as its tools.
