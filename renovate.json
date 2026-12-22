@@ -23,11 +23,13 @@
       "allowedVersions": "<9.7"
     },
     {
-      "description": "ML Kit genai-agent 1.0.0-alpha1 was built against AppFunctions 1.0.0-alpha13 and fails (NoSuchMethodError) with beta01 and later, which moved AppFunctionName. Hold AppFunctions until a new genai-agent is out, then update both together.",
+      "description": "ML Kit genai-agent calls into AppFunctions without declaring it, so a mismatch compiles but breaks Ask GalwayBus at runtime (agent alpha2 with AppFunctions alpha13 did). One PR for both, never automatic: run Ask GalwayBus on a device before merging, and leave it out of batches.",
       "matchPackageNames": [
-        "/^androidx\\.appfunctions:/"
+        "/^androidx\\.appfunctions:/",
+        "com.google.mlkit:genai-agent"
       ],
-      "enabled": false
+      "groupName": "Ask GalwayBus (genai-agent + AppFunctions)",
+      "automerge": false
     }
   ]
 }

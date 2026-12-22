@@ -2,10 +2,10 @@
 agp = "9.1.1"
 androidx-camera = "1.7.0"
 mlkit-text = "16.0.1"
-# Held at alpha13: ML Kit genai-agent 1.0.0-alpha1 calls into AppFunctions and was built against
-# alpha13. beta01 moved AppFunctionName out of the metadata package, so agent tool discovery fails
-# with NoSuchMethodError on anything newer. Move both together once ML Kit ships a new agent.
-androidx-appfunctions = "1.0.0-alpha13"
+# These two move together: genai-agent calls into AppFunctions but doesn't declare the dependency,
+# so a mismatch builds fine and then fails with NoSuchMethodError when Ask GalwayBus looks for its
+# tools. alpha2 needs beta01 or later (checked against 1.0.0); alpha1 needed alpha13.
+androidx-appfunctions = "1.0.0"
 mlkit-genai-agent = "1.0.0-alpha2"
 markdownRenderer = "0.46.0"
 ksp = "2.3.15"
