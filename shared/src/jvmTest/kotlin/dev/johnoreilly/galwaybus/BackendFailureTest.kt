@@ -22,6 +22,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -109,7 +110,9 @@ class BackendFailureTest {
             val viewModel = viewModelOnFailingBackend()
             viewModel.selectStop("8460B522331")
             waitForRetries()
-            assertTrue(viewModel.stopDepartures.value.isEmpty())
+            val board = viewModel.stopDepartures.value
+            assertTrue(board.failed, "The outage should be reported")
+            assertNull(board.departures, "An outage isn't a stop with nothing due")
         }
     }
 }
