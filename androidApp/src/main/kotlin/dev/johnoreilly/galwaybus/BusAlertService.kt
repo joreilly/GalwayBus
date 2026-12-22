@@ -189,9 +189,10 @@ class BusAlertService : Service() {
 
     private fun createChannels(countdownName: String, alertsName: String) {
         notifications.createNotificationChannelsCompat(listOf(
-            // Silent, but not minimised: those are left off the lock screen.
-            NotificationChannelCompat.Builder(COUNTDOWN_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(countdownName).setShowBadge(false).build(),
+            // Makes no sound, but isn't a "silent" (low importance) channel: the lock screen leaves
+            // those out, and it's where a countdown is most use.
+            NotificationChannelCompat.Builder(COUNTDOWN_CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                .setName(countdownName).setSound(null, null).setVibrationEnabled(false).setShowBadge(false).build(),
             NotificationChannelCompat.Builder(ALERT_CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
                 .setName(alertsName).setVibrationEnabled(true).build()
         ))
