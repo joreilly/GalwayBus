@@ -3,7 +3,7 @@
     <!-- App / titles -->
     <string name="app_name">Bus na Gaillimhe</string>
     <string name="title_scan_a_stop">Scan stad</string>
-    <string name="title_all_buses">Gach Bus</string>
+    <string name="title_all_buses">Gach bus</string>
     <string name="title_route">Bealach %1$s</string>
 
     <!-- Bottom tabs -->
@@ -70,15 +70,13 @@
     <string name="due">Ag teacht</string>
     <string name="not_available">N/A</string>
     <string name="countdown_min">%1$d nóim</string>
-    <string name="late_suffix"> (déanach)</string>
-    <string name="early_suffix"> (luath)</string>
     <string name="min_late">%1$d nóim déanach</string>
     <string name="min_early">%1$d nóim luath</string>
     <string name="on_time">In am</string>
     <string name="live_time">Am beo</string>
 
     <!-- Tracking -->
-    <string name="track_bus">Lorg Bus</string>
+    <string name="track_bus">Lorg bus</string>
     <string name="next_stop">An chéad stad eile</string>
     <string name="your_stop">Do stad-sa</string>
     <string name="arriving_at">Ag teacht go %1$s</string>
@@ -95,6 +93,7 @@
     <string name="no_stops_match">Níl aon stad ag teacht leis seo</string>
     <string name="saved_to_my_stops">Sábháilte i Stadanna</string>
     <string name="removed_from_my_stops">Bainte as Stadanna</string>
+    <string name="undo">Cealaigh</string>
     <plurals name="saved_stops">
         <item quantity="one">%1$d stad sábháilte</item>
         <item quantity="two">%1$d stada shábháilte</item>

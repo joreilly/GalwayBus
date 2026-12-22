@@ -412,6 +412,16 @@ class GalwayBusViewModel(
         }
     }
 
+    /** Puts back a favourite just removed, at the [index] it was at. */
+    fun restoreFavourite(favourite: FavouriteStop, index: Int) {
+        val current = _favourites.value
+        if (current.any { it.stopRef == favourite.stopRef }) return
+        val updated = current.toMutableList().apply { add(index.coerceAtMost(size), favourite) }
+        _favourites.value = updated
+        repository.saveFavouriteStops(updated)
+        refreshFavouriteDepartures()
+    }
+
     fun refreshFavouriteDepartures() {
         // A card with only a failure to show goes back to loading, so a retry is seen to start.
         _favouriteDepartures.update { boards -> boards.filterValues { it.departures != null } }
