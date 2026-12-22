@@ -91,4 +91,22 @@ class ChatMessageReducerTest {
         assertEquals("Stops near Galway Cathedral", ToolCall("findNearbyStops", mapOf("place" to "Galway Cathedral")).label())
         assertEquals("Stops matching “Salthill”", ToolCall("findStops", mapOf("query" to "Salthill")).label())
     }
+
+    @Test
+    fun `departures go out of date a minute after they were looked up`() {
+        val response = mapOf("result" to arrayListOf(mapOf("route" to "405", "minutesAway" to 1)))
+        val reply = start
+            .withAgentEvent(AgentEvent.FunctionResponse(fn + "getDepartures", response), nowMs = 1_000)
+            .finishAgentReply(error = null).reply()
+        assertEquals(false, reply.isOutdated(nowMs = 60_999))
+        assertEquals(true, reply.isOutdated(nowMs = 61_000))
+    }
+
+    @Test
+    fun `a reply with no departures never goes out of date`() {
+        val reply = start
+            .withAgentEvent(AgentEvent.FunctionResponse(fn + "findStops", mapOf("result" to arrayListOf<Any>())), nowMs = 1_000)
+            .finishAgentReply(error = null).reply()
+        assertEquals(false, reply.isOutdated(nowMs = Long.MAX_VALUE))
+    }
 }

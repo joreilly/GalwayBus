@@ -422,6 +422,17 @@ class GalwayBusViewModel(
         refreshFavouriteDepartures()
     }
 
+    /** Moves the favourite [stopRef] to where [targetRef] is, and persists the new order. */
+    fun moveFavourite(stopRef: String, targetRef: String) {
+        val current = _favourites.value
+        val from = current.indexOfFirst { it.stopRef == stopRef }
+        val to = current.indexOfFirst { it.stopRef == targetRef }
+        if (from < 0 || to < 0 || from == to) return
+        val updated = current.toMutableList().apply { add(to, removeAt(from)) }
+        _favourites.value = updated
+        repository.saveFavouriteStops(updated)
+    }
+
     fun refreshFavouriteDepartures() {
         // A card with only a failure to show goes back to loading, so a retry is seen to start.
         _favouriteDepartures.update { boards -> boards.filterValues { it.departures != null } }

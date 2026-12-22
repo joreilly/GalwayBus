@@ -1,5 +1,6 @@
 package dev.johnoreilly.galwaybus.agent
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -64,6 +66,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,12 +74,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.model.rememberMarkdownState
 import dev.johnoreilly.galwaybus.RouteBadge
-import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * An "Ask" button for the top app bar that opens a chat with the on-device agent. Shows nothing
@@ -110,6 +118,16 @@ private fun AskGalwayBusSheet(viewModel: GalwayBusAgentViewModel, onDismiss: () 
     var input by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     val lastReply = messages.lastOrNull() as? ChatMessage.Agent
+    // Ticks so that answers go out of date while on screen, and at once on coming back to the app.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val nowMs by produceState(System.currentTimeMillis(), lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                value = System.currentTimeMillis()
+                delay(10_000)
+            }
+        }
+    }
 
     // Animate to a new message, but follow a streaming reply without animating: restarting an
     // animation on every chunk of text made the list jitter.
@@ -183,6 +201,7 @@ private fun AskGalwayBusSheet(viewModel: GalwayBusAgentViewModel, onDismiss: () 
                             val latest = index == messages.lastIndex && !busy
                             AgentReply(
                                 message,
+                                outdated = message.isOutdated(nowMs),
                                 onStopClick = if (latest) {
                                     { stop -> ask("When are the next buses from ${stop.name}, stop ${stop.stopNumber}?") }
                                 } else null,
@@ -271,6 +290,7 @@ private fun UserBubble(message: ChatMessage.User) {
 @Composable
 private fun AgentReply(
     message: ChatMessage.Agent,
+    outdated: Boolean,
     onStopClick: ((StopItem) -> Unit)?,
     followUps: List<String>,
     onFollowUp: (String) -> Unit,
@@ -286,8 +306,17 @@ private fun AgentReply(
         // The tool results themselves, as the app shows them, so the times on screen come from
         // the data rather than from the model's retelling of it.
         when {
-            message.departures.isNotEmpty() -> DeparturesCard(message.departures)
+            message.departures.isNotEmpty() -> DeparturesCard(message.departures, outdated)
             message.stops.isNotEmpty() -> StopsCard(message.stops, onStopClick)
+        }
+        // The answer below keeps its wording ("2 minutes away"), so say when that was true.
+        if (outdated && message.departuresAtMs != null) {
+            val time = DateFormat.getTimeFormat(LocalContext.current).format(Date(message.departuresAtMs))
+            Text(
+                "As of $time",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         when {
@@ -414,7 +443,7 @@ private fun ResultCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun DeparturesCard(departures: List<DepartureItem>) {
+private fun DeparturesCard(departures: List<DepartureItem>, outdated: Boolean) {
     // Name the stop on each row only when they leave from different stops (a name like Eyre
     // Square covers several); otherwise it's the same on every row.
     val severalStops = departures.map { it.stopName }.distinct().size > 1
@@ -431,24 +460,27 @@ private fun DeparturesCard(departures: List<DepartureItem>) {
                     Text(d.destination, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val detail = listOfNotNull(
                         d.stopName.takeIf { severalStops }?.let { "from $it" },
-                        d.lateness(),
+                        d.lateness().takeUnless { outdated },
                     ).joinToString(" · ")
                     if (detail.isNotEmpty()) {
                         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                DepartureTime(d, emphasised = index == 0)
+                DepartureTime(d, emphasised = index == 0, outdated)
             }
         }
     }
 }
 
-/** "Due", a countdown, or the clock time further out, as the app's own lists show it. */
+/**
+ * "Due", a countdown, or the clock time further out, as the app's own lists show it. Once [outdated]
+ * it's always the clock time, which stays true, and no longer marked as live.
+ */
 @Composable
-private fun DepartureTime(d: DepartureItem, emphasised: Boolean) {
-    val live = d.minutesLate != null
+private fun DepartureTime(d: DepartureItem, emphasised: Boolean, outdated: Boolean) {
+    val live = d.minutesLate != null && !outdated
     val color = when {
-        !live -> MaterialTheme.colorScheme.onSurfaceVariant // timetable only
+        !live -> MaterialTheme.colorScheme.onSurfaceVariant // timetable only, or outdated
         d.minutesLate!! > 0 -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.primary
     }
@@ -459,6 +491,7 @@ private fun DepartureTime(d: DepartureItem, emphasised: Boolean) {
         }
         Text(
             when {
+                outdated -> d.departs
                 d.minutesAway <= 0 -> "Due"
                 d.minutesAway < CLOCK_TIME_FROM_MINUTES -> "${d.minutesAway} min"
                 else -> d.departs

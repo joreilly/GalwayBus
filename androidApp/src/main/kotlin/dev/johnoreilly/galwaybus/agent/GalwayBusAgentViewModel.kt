@@ -203,6 +203,8 @@ sealed interface ChatMessage {
         val departures: List<DepartureItem> = emptyList(),
         /** Stops from the latest stop search, shown as cards when there are no departures. */
         val stops: List<StopItem> = emptyList(),
+        /** When [departures] were looked up, as they go out of date; null if they weren't. */
+        val departuresAtMs: Long? = null,
         val inProgress: Boolean = true,
         val error: String? = null,
     ) : ChatMessage
@@ -239,7 +241,10 @@ data class StopItem(
  * deltas or as the text so far, so a partial that extends what we have replaces it, any other is
  * appended; a complete message replaces the partials before it.
  */
-internal fun List<ChatMessage>.withAgentEvent(event: AgentEvent): List<ChatMessage> {
+internal fun List<ChatMessage>.withAgentEvent(
+    event: AgentEvent,
+    nowMs: Long = System.currentTimeMillis(),
+): List<ChatMessage> {
     val reply = lastOrNull() as? ChatMessage.Agent ?: return this
     val updated = when (event) {
         is AgentEvent.FunctionCall -> reply.copy(
@@ -250,7 +255,10 @@ internal fun List<ChatMessage>.withAgentEvent(event: AgentEvent): List<ChatMessa
         is AgentEvent.FunctionResponse -> {
             val results = (event.response["result"] as? List<*>).orEmpty().mapNotNull { it as? Map<*, *> }
             when (event.name.functionName()) {
-                "getDepartures" -> reply.copy(departures = results.mapNotNull { it.toDeparture() })
+                "getDepartures" -> reply.copy(
+                    departures = results.mapNotNull { it.toDeparture() },
+                    departuresAtMs = nowMs,
+                )
                 "findStops", "findNearbyStops", "listSavedStops" -> reply.copy(stops = results.mapNotNull { it.toStop() })
                 else -> reply
             }
@@ -268,6 +276,10 @@ internal fun List<ChatMessage>.withAgentEvent(event: AgentEvent): List<ChatMessa
     }
     return dropLast(1) + updated
 }
+
+/** Whether the reply's countdowns ("2 min") no longer hold, because time has moved on since. */
+internal fun ChatMessage.Agent.isOutdated(nowMs: Long): Boolean =
+    departuresAtMs != null && nowMs - departuresAtMs >= 60_000
 
 internal fun List<ChatMessage>.finishAgentReply(error: String?): List<ChatMessage> {
     val reply = lastOrNull() as? ChatMessage.Agent ?: return this
