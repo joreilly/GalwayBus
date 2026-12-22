@@ -85,6 +85,20 @@
     <string name="live_position">Suíomh beo</string>
     <string name="position_updated">Suíomh nuashonraithe %1$s</string>
 
+    <!-- Bus alerts -->
+    <string name="notify_me">Cuir in iúl dom</string>
+    <string name="notify_before">%1$d nóim roimhe</string>
+    <string name="notifying">Cuirfear in iúl duit %1$d nóim roimhe</string>
+    <string name="stop_notifying">Stop</string>
+    <string name="notifications_blocked">Cuir fógraí do Galway Bus ar siúl sna Socruithe</string>
+    <string name="timetabled">De réir an chláir ama</string>
+    <string name="bus_alert_away">Tá an %1$s %2$d nóim ó %3$s</string>
+    <string name="bus_alert_due">Tá an %1$s ag teacht go %2$s</string>
+    <string name="bus_alert_lost">Ní féidir an %1$s a leanúint a thuilleadh</string>
+    <string name="bus_alert_lost_body">Féach ar an aip do na hamanna is déanaí</string>
+    <string name="channel_bus_countdown">Comhaireamh síos an bhus</string>
+    <string name="channel_bus_alerts">Fógraí bus</string>
+
     <!-- Favourites -->
     <string name="search_all_stops">Cuardaigh gach stad</string>
     <string name="no_saved_stops">Níl aon stad sábháilte fós</string>

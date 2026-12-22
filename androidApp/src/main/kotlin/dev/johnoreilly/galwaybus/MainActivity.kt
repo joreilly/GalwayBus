@@ -2,6 +2,7 @@ package dev.johnoreilly.galwaybus
 
 import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -26,6 +27,9 @@ class MainActivity : ComponentActivity() {
     // A stop an assistant asked to open (the openStop AppFunction's intent), until the app shows it.
     private var stopToOpen by mutableStateOf<String?>(null)
 
+    // Set when opened from a followed bus's notification, until the app shows that bus.
+    private var openBusAlert by mutableStateOf(false)
+
     // Bridges the one-shot permission dialog (an Activity concern) to the shared LocationProvider's
     // suspend request. Only one request is ever in flight at a time.
     private var pendingPermission: CompletableDeferred<Boolean>? = null
@@ -41,6 +45,14 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             pendingCameraPermission?.complete(granted)
             pendingCameraPermission = null
+        }
+
+    // And for the notification permission, asked for when a bus alert is first set.
+    private var pendingNotificationPermission: CompletableDeferred<Boolean>? = null
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            pendingNotificationPermission?.complete(granted)
+            pendingNotificationPermission = null
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,14 +80,29 @@ class MainActivity : ComponentActivity() {
             deferred.await()
         }
 
+        AndroidBusAlerts.appContext = applicationContext
+        AndroidBusAlerts.permissionRequester = {
+            val deferred = CompletableDeferred<Boolean>()
+            pendingNotificationPermission = deferred
+            if (Build.VERSION.SDK_INT >= 33) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else deferred.complete(true)
+            deferred.await()
+        }
+
         // Only a fresh launch: after rotation the stop's sheet is already showing, or was closed.
-        if (savedInstanceState == null) stopToOpen = OpenStopIntent.stopRef(intent)
+        if (savedInstanceState == null) {
+            stopToOpen = OpenStopIntent.stopRef(intent)
+            openBusAlert = OpenBusAlertIntent.matches(intent)
+        }
 
         setContent {
             App(
                 extraActions = { AskGalwayBusAction(agentViewModel) },
                 stopToOpen = stopToOpen,
                 onStopOpened = { stopToOpen = null },
+                busAlerts = AndroidBusAlerts,
+                openBusAlert = openBusAlert,
+                onBusAlertOpened = { openBusAlert = false },
             )
         }
     }
@@ -85,6 +112,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         OpenStopIntent.stopRef(intent)?.let { stopToOpen = it }
+        if (OpenBusAlertIntent.matches(intent)) openBusAlert = true
     }
 }
 

@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
@@ -140,6 +142,11 @@ fun App(
     extraActions: @Composable () -> Unit = {},
     stopToOpen: String? = null,
     onStopOpened: () -> Unit = {},
+    /** Lets the tracking screen offer alerts, on platforms that can follow a bus in the background. */
+    busAlerts: BusAlerts? = null,
+    /** Whether to show the bus being followed, having been opened from its notification. */
+    openBusAlert: Boolean = false,
+    onBusAlertOpened: () -> Unit = {},
 ) {
     val repository = remember { GalwayBusRepository() }
     val viewModel = viewModel { GalwayBusViewModel(repository) }
@@ -164,7 +171,10 @@ fun App(
                     showSettings = showSettings,
                     onOpenSettings = { showSettings = true },
                     onCloseSettings = { showSettings = false },
-                    extraActions = extraActions
+                    extraActions = extraActions,
+                    busAlerts = busAlerts,
+                    openBusAlert = openBusAlert,
+                    onBusAlertOpened = onBusAlertOpened
                 )
             }
         }
@@ -464,9 +474,13 @@ fun GalwayBusApp(
     showSettings: Boolean = false,
     onOpenSettings: () -> Unit = {},
     onCloseSettings: () -> Unit = {},
-    extraActions: @Composable () -> Unit = {}
+    extraActions: @Composable () -> Unit = {},
+    busAlerts: BusAlerts? = null,
+    openBusAlert: Boolean = false,
+    onBusAlertOpened: () -> Unit = {}
 ) {
     if (showSettings) {
+        LaunchedEffect(openBusAlert) { if (openBusAlert) onCloseSettings() }
         SettingsScreen(viewModel = viewModel, onBack = onCloseSettings)
         return
     }
@@ -493,6 +507,14 @@ fun GalwayBusApp(
     val onDepartureClick: (DepartureTime, String) -> Unit = { dep, stopRef ->
         viewModel.setTrackedDeparture(dep, stopRef)
         currentScreen = Screen.TRACKING
+    }
+
+    LaunchedEffect(openBusAlert) {
+        if (openBusAlert) {
+            // Null once the bus has been: then the notification just opens the app.
+            busAlerts?.current?.value?.let { onDepartureClick(it.departure, it.stopRef) }
+            onBusAlertOpened()
+        }
     }
 
     BoxWithConstraints {
@@ -537,6 +559,7 @@ fun GalwayBusApp(
             BusTrackingView(
                 viewModel = viewModel,
                 nowMs = nowMs,
+                busAlerts = busAlerts,
                 onBack = { currentScreen = Screen.MAIN }
             )
         } else {
@@ -1085,6 +1108,7 @@ private fun MapStopSheetContent(
 private fun BusTrackingView(
     viewModel: GalwayBusViewModel,
     nowMs: Long,
+    busAlerts: BusAlerts?,
     onBack: () -> Unit
 ) {
     val busPositions by viewModel.busPositions.collectAsStateWithLifecycle()
@@ -1199,6 +1223,8 @@ private fun BusTrackingView(
                     trackedBus = displayPositions.firstOrNull(),
                     stopName = trackedStop.firstOrNull()?.displayName(),
                     nowMs = nowMs,
+                    stopRef = trackedStopRef,
+                    busAlerts = busAlerts,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(16.dp)
@@ -1376,6 +1402,8 @@ private fun TrackingInfoCard(
     trackedBus: BusLocation?,
     stopName: String?,
     nowMs: Long,
+    stopRef: String?,
+    busAlerts: BusAlerts?,
     modifier: Modifier = Modifier
 ) {
     departure ?: return
@@ -1439,6 +1467,77 @@ private fun TrackingInfoCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+        if (busAlerts != null && stopRef != null && stopName != null) {
+            BusAlertRow(busAlerts, departure, stopRef, stopName, nowMs)
+        }
+    }
+}
+
+/** "Notify me", with a choice of how long before; or, once set for this bus, that and a way to stop. */
+@Composable
+private fun BusAlertRow(
+    busAlerts: BusAlerts,
+    departure: DepartureTime,
+    stopRef: String,
+    stopName: String,
+    nowMs: Long
+) {
+    val current by busAlerts.current.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var choosing by remember { mutableStateOf(false) }
+    var blocked by remember { mutableStateOf(false) }
+    val active = current?.takeIf { it.departure.tripId == departure.tripId && it.stopRef == stopRef }
+    val choices = alertLeadChoices(departure.minutesAway(nowMs))
+    if (active == null && (choices.isEmpty() || departure.tripId == null)) return
+
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (active != null) {
+            Icon(
+                Icons.Filled.NotificationsActive,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                stringResource(Res.string.notifying, active.leadMinutes),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f).padding(start = 8.dp)
+            )
+            TextButton(onClick = { busAlerts.stop() }) { Text(stringResource(Res.string.stop_notifying)) }
+        } else {
+            if (blocked) {
+                Text(
+                    stringResource(Res.string.notifications_blocked),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Box {
+                TextButton(onClick = { choosing = true }) {
+                    Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(Res.string.notify_me))
+                }
+                DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                    choices.forEach { minutes ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.notify_before, minutes)) },
+                            onClick = {
+                                choosing = false
+                                scope.launch {
+                                    blocked = !busAlerts.start(BusAlert(departure, stopRef, stopName, minutes))
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
     }
