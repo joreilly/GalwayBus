@@ -14,7 +14,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Undoing the removal of a saved stop. */
+/** Undoing the removal of a saved stop, and reordering them. */
 class RestoreFavouriteTest {
 
     private val repository = GalwayBusRepository(HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }) { expectSuccess = true })
@@ -57,5 +57,24 @@ class RestoreFavouriteTest {
         viewModel.restoreFavourite(c, 2)
         viewModel.restoreFavourite(c, 0)
         assertEquals(listOf(c), viewModel.favourites.value)
+    }
+
+    @Test
+    fun `a moved stop takes the target's place, either way, and the order is saved`() {
+        val viewModel = GalwayBusViewModel(repository)
+        viewModel.moveFavourite("A", "C")
+        assertEquals(listOf(b, c, a), viewModel.favourites.value)
+        viewModel.moveFavourite("A", "B")
+        assertEquals(listOf(a, b, c), viewModel.favourites.value)
+        viewModel.moveFavourite("C", "B")
+        assertEquals(listOf(a, c, b), repository.getFavouriteStops())
+    }
+
+    @Test
+    fun `moving a stop that is gone changes nothing`() {
+        val viewModel = GalwayBusViewModel(repository)
+        viewModel.moveFavourite("gone", "A")
+        viewModel.moveFavourite("A", "gone")
+        assertEquals(listOf(a, b, c), viewModel.favourites.value)
     }
 }

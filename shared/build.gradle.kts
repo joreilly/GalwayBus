@@ -62,6 +62,7 @@ kotlin {
             implementation(libs.compose.material.icons.extended)
             implementation(libs.compose.navigationEvent)
             implementation(libs.jetlime)
+            implementation(libs.reorderable)
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.uiToolingPreview)
