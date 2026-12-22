@@ -35,6 +35,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -101,7 +102,8 @@ private val GalwayLightColors = lightColorScheme(
     surfaceVariant = Color(0xFFF4DDDD),
     onSurfaceVariant = Color(0xFF524343),
     outline = Color(0xFF857373),
-    outlineVariant = Color(0xFFD8C2C2)
+    outlineVariant = Color(0xFFD8C2C2),
+    inversePrimary = Color(0xFFFFB3B4)
 )
 
 private val GalwayDarkColors = darkColorScheme(
@@ -122,7 +124,8 @@ private val GalwayDarkColors = darkColorScheme(
     surfaceVariant = Color(0xFF524343),
     onSurfaceVariant = Color(0xFFD8C2C2),
     outline = Color(0xFFA08C8C),
-    outlineVariant = Color(0xFF524343)
+    outlineVariant = Color(0xFF524343),
+    inversePrimary = Color(0xFF8F4A4B)
 )
 
 /**
@@ -431,21 +434,15 @@ fun DepartureTime.countdownLabel(nowMs: Long): String =
         DepartureWhen.Unknown -> stringResource(Res.string.not_available)
     }
 
-/**
- * Countdown with a "(late)"/"(early)" suffix baked in, for the departures list where there's no
- * separate delay status shown. Where the delay is displayed on its own (e.g. the tracking card),
- * use [countdownLabel] instead so the lateness isn't stated twice.
- */
+/** How far off the timetable a live departure is ("3 min late"), or null when it's about on time. */
 @Composable
-fun DepartureTime.departureLabel(nowMs: Long): String {
-    val countdown = countdownLabel(nowMs)
-    val delaySeconds = shownDelaySeconds ?: return countdown
-    val suffix = when {
-        delaySeconds > 30 -> stringResource(Res.string.late_suffix)
-        delaySeconds < -30 -> stringResource(Res.string.early_suffix)
-        else -> ""
+private fun DepartureTime.latenessLabel(): String? {
+    val delaySeconds = shownDelaySeconds ?: return null
+    return when {
+        delaySeconds > 30 -> stringResource(Res.string.min_late, (delaySeconds + 30) / 60)
+        delaySeconds < -30 -> stringResource(Res.string.min_early, (-delaySeconds + 30) / 60)
+        else -> null
     }
-    return "$countdown$suffix"
 }
 
 /** The stop's name in the current UI language — Irish (from the GTFS Translations feed) where
@@ -481,6 +478,8 @@ fun GalwayBusApp(
     var topTab by remember { mutableStateOf(TopTab.FAVOURITES) }
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
+    val undoLabel = stringResource(Res.string.undo)
+    var bottomBarHeightPx by remember { mutableStateOf(0) }
 
     // Ticker driving the relative "updated Xs ago" / departure countdown labels
     var nowMs by remember { mutableStateOf(nowEpochMilliseconds()) }
@@ -596,7 +595,7 @@ fun GalwayBusApp(
                 )
             },
             bottomBar = {
-                NavigationBar {
+                NavigationBar(Modifier.onSizeChanged { bottomBarHeightPx = it.height }) {
                     visibleTopTabs.forEach { tab ->
                         NavigationBarItem(
                             selected = topTab == tab,
@@ -611,7 +610,14 @@ fun GalwayBusApp(
                     }
                 }
             },
-            snackbarHost = { SnackbarHost(snackbarHostState) }
+            snackbarHost = {
+                // Scaffold puts messages just above the bottom bar, which the keyboard covers while
+                // searching, so lift them by however much of it rises past the bar.
+                SnackbarHost(
+                    snackbarHostState,
+                    Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets(bottom = bottomBarHeightPx)))
+                )
+            }
         ) { padding ->
             when (topTab) {
                 TopTab.FAVOURITES -> FavouritesPanel(
@@ -619,10 +625,15 @@ fun GalwayBusApp(
                     nowMs = nowMs,
                     onBrowseRoutes = { topTab = TopTab.ROUTES },
                     onDepartureClick = onDepartureClick,
-                    onShowMessage = { msg ->
+                    onShowMessage = { msg, onUndo ->
                         snackbarScope.launch {
                             snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+                            val result = snackbarHostState.showSnackbar(
+                                message = msg,
+                                actionLabel = if (onUndo != null) undoLabel else null,
+                                duration = if (onUndo != null) SnackbarDuration.Long else SnackbarDuration.Short
+                            )
+                            if (result == SnackbarResult.ActionPerformed) onUndo?.invoke()
                         }
                     },
                     modifier = Modifier.padding(padding).fillMaxSize()
@@ -1372,9 +1383,7 @@ private fun TrackingInfoCard(
     val delaySeconds = departure.shownDelaySeconds
     val statusText = when {
         delaySeconds == null -> null
-        delaySeconds > 30 -> stringResource(Res.string.min_late, (delaySeconds + 30) / 60)
-        delaySeconds < -30 -> stringResource(Res.string.min_early, (-delaySeconds + 30) / 60)
-        else -> stringResource(Res.string.on_time)
+        else -> departure.latenessLabel() ?: stringResource(Res.string.on_time)
     }
     val statusColor = when {
         delaySeconds != null && delaySeconds > 30 -> MaterialTheme.colorScheme.error
@@ -1407,8 +1416,6 @@ private fun TrackingInfoCard(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        // Plain countdown — the delay is shown separately as statusText below,
-                        // so we avoid the ambiguous "15 min (late)" that reads as "15 min late".
                         text = departure.countdownLabel(nowMs),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
@@ -1444,7 +1451,8 @@ private fun FavouritesPanel(
     nowMs: Long,
     onBrowseRoutes: () -> Unit,
     onDepartureClick: (DepartureTime, String) -> Unit,
-    onShowMessage: (String) -> Unit,
+    /** Shows a message, with an Undo button when given something to undo it with. */
+    onShowMessage: (message: String, onUndo: (() -> Unit)?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
@@ -1459,19 +1467,16 @@ private fun FavouritesPanel(
 
     var query by remember { mutableStateOf("") }
     val searching = query.trim().length >= 2
-    // Match by name or stop code, prefix matches first so short queries stay useful.
-    val searchResults = remember(allStops, query) {
-        val q = query.trim()
-        if (q.length < 2) emptyList()
-        else allStops
-            .filter { it.long_name.contains(q, ignoreCase = true) || it.stop_id.contains(q, ignoreCase = true) }
-            .sortedWith(
-                compareBy(
-                    { !it.long_name.startsWith(q, ignoreCase = true) && !it.stop_id.startsWith(q, ignoreCase = true) },
-                    { it.long_name }
-                )
-            )
-            .take(30)
+    val searchResults = remember(allStops, query) { searchStops(allStops, query) }
+
+    // Goes back where it was: the list is in the order the user built it.
+    val removeWithUndo: (String) -> Unit = { stopRef ->
+        val index = favourites.indexOfFirst { it.stopRef == stopRef }
+        if (index >= 0) {
+            val removed = favourites[index]
+            viewModel.removeFavourite(stopRef)
+            onShowMessage(removedMessage) { viewModel.restoreFavourite(removed, index) }
+        }
     }
 
     LaunchedEffect(Unit) { viewModel.refreshFavouriteDepartures() }
@@ -1512,9 +1517,12 @@ private fun FavouritesPanel(
                     results = searchResults,
                     favouriteRefs = favouriteRefs,
                     onToggleFavourite = { stop ->
-                        val wasFavourite = stop.stop_ref in favouriteRefs
-                        viewModel.toggleFavourite(stop)
-                        onShowMessage(if (wasFavourite) removedMessage else savedMessage)
+                        if (stop.stop_ref in favouriteRefs) {
+                            removeWithUndo(stop.stop_ref)
+                        } else {
+                            viewModel.toggleFavourite(stop)
+                            onShowMessage(savedMessage, null)
+                        }
                     },
                     onStopClick = { viewModel.selectMapStop(it) },
                     modifier = Modifier.weight(1f).fillMaxWidth()
@@ -1573,7 +1581,7 @@ private fun FavouritesPanel(
                             nowMs = nowMs,
                             onRetry = { viewModel.refreshFavouriteDepartures() },
                             isRefreshing = viewModel.isLoadingFavourites,
-                            onRemove = { viewModel.removeFavourite(fav.stopRef) },
+                            onRemove = { removeWithUndo(fav.stopRef) },
                             onDepartureClick = { onDepartureClick(it, fav.stopRef) }
                         )
                     }
@@ -1853,12 +1861,28 @@ private fun departureCountdownColor(departure: DepartureTime): Color {
  * A departure's time in a list, with the real-time symbol in front when it's live — so a time
  * worked out from a tracked bus is told apart from one that's only the timetable. Scheduled times
  * go without the symbol and in a muted colour (see [departureCountdownColor]).
+ *
+ * How late or early it is follows the time ("5 min · 3 min late"), or with [stacked] goes under it.
  */
 @Composable
-private fun DepartureTimeText(departure: DepartureTime, nowMs: Long, style: TextStyle) {
+private fun DepartureTimeText(departure: DepartureTime, nowMs: Long, style: TextStyle, stacked: Boolean = false) {
     val color = departureCountdownColor(departure)
+    val countdown = departure.countdownLabel(nowMs)
+    val lateness = departure.latenessLabel()
+    if (stacked && lateness != null) {
+        Column(horizontalAlignment = Alignment.End) {
+            LiveTimeText(departure.isLive, countdown, style, color)
+            Text(lateness, style = MaterialTheme.typography.labelMedium, color = color)
+        }
+    } else {
+        LiveTimeText(departure.isLive, listOfNotNull(countdown, lateness).joinToString(" · "), style, color)
+    }
+}
+
+@Composable
+private fun LiveTimeText(isLive: Boolean, text: String, style: TextStyle, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (departure.isLive) {
+        if (isLive) {
             Icon(
                 Icons.Filled.RssFeed,
                 contentDescription = stringResource(Res.string.live_time),
@@ -1867,7 +1891,7 @@ private fun DepartureTimeText(departure: DepartureTime, nowMs: Long, style: Text
             )
             Spacer(Modifier.width(4.dp))
         }
-        Text(departure.departureLabel(nowMs), style = style, color = color)
+        Text(text, style = style, color = color)
     }
 }
 
@@ -1904,7 +1928,7 @@ private fun FavouriteDepartures(
                     )
                 }
             }
-            DepartureTimeText(next, nowMs, MaterialTheme.typography.titleLarge)
+            DepartureTimeText(next, nowMs, MaterialTheme.typography.titleLarge, stacked = true)
             if (next.tripId != null) {
                 Spacer(Modifier.width(4.dp))
                 TrackChevron()
@@ -2466,7 +2490,7 @@ private fun RouteStopsPanel(
                         }
                         Icon(
                             if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                            contentDescription = if (expanded) "Collapse" else "Expand",
+                            contentDescription = stringResource(if (expanded) Res.string.cd_collapse else Res.string.cd_expand),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -2572,7 +2596,6 @@ private fun StopDeparturesSection(
                                 )
                             }
                         }
-                        // Colour the countdown by live delay; the text itself already reads "(late)"/"(early)".
                         DepartureTimeText(dep, nowMs, MaterialTheme.typography.labelMedium)
                         if (onDepartureClick != null && dep.tripId != null) {
                             Spacer(Modifier.width(4.dp))

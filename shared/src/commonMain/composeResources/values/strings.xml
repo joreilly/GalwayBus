@@ -2,7 +2,7 @@
     <!-- App / titles -->
     <string name="app_name">Galway Bus</string>
     <string name="title_scan_a_stop">Scan a stop</string>
-    <string name="title_all_buses">All Buses</string>
+    <string name="title_all_buses">All buses</string>
     <string name="title_route">Route %1$s</string>
 
     <!-- Bottom tabs -->
@@ -66,15 +66,13 @@
     <string name="due">Due</string>
     <string name="not_available">N/A</string>
     <string name="countdown_min">%1$d min</string>
-    <string name="late_suffix"> (late)</string>
-    <string name="early_suffix"> (early)</string>
     <string name="min_late">%1$d min late</string>
     <string name="min_early">%1$d min early</string>
     <string name="on_time">On time</string>
     <string name="live_time">Live time</string>
 
     <!-- Tracking -->
-    <string name="track_bus">Track Bus</string>
+    <string name="track_bus">Track bus</string>
     <string name="next_stop">Next stop</string>
     <string name="your_stop">Your stop</string>
     <string name="arriving_at">Arriving at %1$s</string>
@@ -91,6 +89,7 @@
     <string name="no_stops_match">No stops match</string>
     <string name="saved_to_my_stops">Saved to My stops</string>
     <string name="removed_from_my_stops">Removed from My stops</string>
+    <string name="undo">Undo</string>
     <plurals name="saved_stops">
         <item quantity="one">%1$d saved stop</item>
         <item quantity="other">%1$d saved stops</item>
