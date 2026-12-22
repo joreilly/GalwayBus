@@ -21,8 +21,6 @@ import dev.johnoreilly.galwaybus.scan.StopMatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,9 +44,26 @@ sealed interface NearbyState {
     data object Unavailable : NearbyState
 }
 
-class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewModel() {
+/**
+ * One stop's departures as last fetched. A failed fetch keeps [departures] from before it, and is
+ * told apart from a stop that really has nothing due: null means nothing has ever arrived.
+ */
+data class StopBoard(
+    val departures: List<DepartureTime>? = null,
+    /** The latest fetch failed; the next successful one clears it. */
+    val failed: Boolean = false,
+    /** When [departures] was fetched. */
+    val updatedMs: Long? = null
+) {
+    /** The board after a fetch that returned [fetched], or null if it failed. */
+    internal fun after(fetched: List<DepartureTime>?): StopBoard =
+        if (fetched != null) StopBoard(fetched, updatedMs = nowEpochMilliseconds()) else copy(failed = true)
+}
 
-    private val autoRefreshIntervalMs = 30_000L
+class GalwayBusViewModel(
+    private val repository: GalwayBusRepository,
+    private val autoRefreshIntervalMs: Long = 30_000L
+) : ViewModel() {
 
     private val _routes = MutableStateFlow<List<Route>>(emptyList())
     val routes: StateFlow<List<Route>> = _routes.asStateFlow()
@@ -133,25 +148,18 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
     var selectedStopRef by mutableStateOf<String?>(null)
         private set
 
-    private val _stopDepartures = MutableStateFlow<List<DepartureTime>>(emptyList())
-    val stopDepartures: StateFlow<List<DepartureTime>> = _stopDepartures.asStateFlow()
-
-    var isLoadingDepartures by mutableStateOf(false)
-        private set
+    private val _stopDepartures = MutableStateFlow(StopBoard())
+    val stopDepartures: StateFlow<StopBoard> = _stopDepartures.asStateFlow()
 
     // ── Favourites ──────────────────────────────────────────────────────────
     private val _favourites = MutableStateFlow<List<FavouriteStop>>(emptyList())
     val favourites: StateFlow<List<FavouriteStop>> = _favourites.asStateFlow()
 
-    /** Upcoming departures per favourite stop, keyed by stop ref. */
-    private val _favouriteDepartures = MutableStateFlow<Map<String, List<DepartureTime>>>(emptyMap())
-    val favouriteDepartures: StateFlow<Map<String, List<DepartureTime>>> = _favouriteDepartures.asStateFlow()
+    /** Upcoming departures per favourite stop, keyed by stop ref; absent until its first fetch ends. */
+    private val _favouriteDepartures = MutableStateFlow<Map<String, StopBoard>>(emptyMap())
+    val favouriteDepartures: StateFlow<Map<String, StopBoard>> = _favouriteDepartures.asStateFlow()
 
     var isLoadingFavourites by mutableStateOf(false)
-        private set
-
-    /** When the favourite departures were last refreshed (for per-card "updated Xs ago"). */
-    var favouritesUpdatedMs by mutableStateOf<Long?>(null)
         private set
 
     var trackedTripId by mutableStateOf<String?>(null)
@@ -181,11 +189,10 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
     var mapStop by mutableStateOf<Stop?>(null)
         private set
 
-    private val _mapStopDepartures = MutableStateFlow<List<DepartureTime>>(emptyList())
-    val mapStopDepartures: StateFlow<List<DepartureTime>> = _mapStopDepartures.asStateFlow()
+    private val _mapStopDepartures = MutableStateFlow(StopBoard())
+    val mapStopDepartures: StateFlow<StopBoard> = _mapStopDepartures.asStateFlow()
 
-    var isLoadingMapStop by mutableStateOf(false)
-        private set
+    private var mapStopJob: Job? = null
 
     // ── Nearby stops (device location) ─────────────────────────────────────
     private val locationProvider = LocationProvider()
@@ -300,22 +307,33 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
     fun matchScannedStop(recognizedText: String): Stop? =
         StopMatcher.match(recognizedText, _allStops.value)
 
-    /** Shows the departures sheet for a stop tapped on the map. */
+    /** Shows the departures sheet for a stop, keeping it up to date until [clearMapStop]. */
     fun selectMapStop(stop: Stop) {
         mapStop = stop
-        _mapStopDepartures.value = emptyList()
-        launchSafely {
-            isLoadingMapStop = true
-            try {
-                val departures = repository.getStopDeparturesWithLive(stop.stop_ref).times
-                if (mapStop?.stop_ref == stop.stop_ref) _mapStopDepartures.value = departures
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-            } finally {
-                isLoadingMapStop = false
+        _mapStopDepartures.value = StopBoard()
+        mapStopJob?.cancel()
+        mapStopJob = launchSafely {
+            while (isActive) {
+                val fetched = fetchDepartures(stop.stop_ref)
+                _mapStopDepartures.update { it.after(fetched) }
+                delay(autoRefreshIntervalMs)
             }
         }
+    }
+
+    /** Tries the open sheet's departures again now, rather than at the next refresh. */
+    fun retryMapStop() {
+        mapStop?.let { selectMapStop(it) }
+    }
+
+    /** A stop's departures, or null if they couldn't be fetched. */
+    private suspend fun fetchDepartures(stopRef: String): List<DepartureTime>? = try {
+        repository.getStopDeparturesWithLive(stopRef).times
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logDebug("stop=$stopRef departures fetch failed: ${e::class.simpleName}: ${e.message}")
+        null
     }
 
     /**
@@ -330,7 +348,8 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
 
     fun clearMapStop() {
         mapStop = null
-        _mapStopDepartures.value = emptyList()
+        mapStopJob?.cancel()
+        _mapStopDepartures.value = StopBoard()
     }
 
     /**
@@ -394,6 +413,8 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
     }
 
     fun refreshFavouriteDepartures() {
+        // A card with only a failure to show goes back to loading, so a retry is seen to start.
+        _favouriteDepartures.update { boards -> boards.filterValues { it.departures != null } }
         launchSafely {
             refreshFavouriteDeparturesInternal(showLoading = true)
          }
@@ -411,29 +432,16 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
             // One request per stop, in flight together rather than one after another: a rider with
             // five favourites was paying five sequential round trips every refresh. Each still
             // publishes as it lands, so the cards fill in individually.
-            val anySucceeded = coroutineScope {
-                favs.map { fav ->
-                    async {
-                        try {
-                            val departures = repository.getStopDeparturesWithLive(fav.stopRef).times
-                            _favouriteDepartures.update { it + (fav.stopRef to departures) }
-                            true
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            // Keep whatever this stop last showed; only fill in a blank if it has
-                            // never had anything.
-                            _favouriteDepartures.update { current ->
-                                if (fav.stopRef in current) current else current + (fav.stopRef to emptyList())
-                            }
-                            false
+            coroutineScope {
+                favs.forEach { fav ->
+                    launch {
+                        val fetched = fetchDepartures(fav.stopRef)
+                        _favouriteDepartures.update { boards ->
+                            boards + (fav.stopRef to (boards[fav.stopRef] ?: StopBoard()).after(fetched))
                         }
                     }
-                }.awaitAll().any { it }
+                }
             }
-            // Only claim freshness if something actually came back. Stamping this unconditionally
-            // made the "Updated just now" footer read as current over a screen of stale data.
-            if (anySucceeded) favouritesUpdatedMs = nowEpochMilliseconds()
         } finally {
             if (showLoading) isLoadingFavourites = false
         }
@@ -501,6 +509,26 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
         selectRouteInternal(departure.timetable_id)
     }
 
+    /**
+     * Keeps [trackedDeparture]'s time and delay current until the caller is cancelled
+     * (the tracking screen, while it is shown). Without this they stay as they were when tapped,
+     * while the map and timeline beside them move on.
+     */
+    suspend fun keepTrackedDepartureFresh() {
+        val tripId = trackedTripId ?: return
+        val stopRef = trackedStopRef ?: return
+        while (true) {
+            // Gone from the board (the bus has left) or fetch failed: keep the last known time.
+            val fresh = fetchDepartures(stopRef)?.firstOrNull { it.tripId == tripId }
+            val current = trackedDeparture
+            if (fresh != null && current?.tripId == tripId && trackedStopRef == stopRef) {
+                // A refresh that can't place the vehicle doesn't unlearn which one it is.
+                trackedDeparture = fresh.copy(vehicleId = fresh.vehicleId ?: current.vehicleId)
+            }
+            delay(autoRefreshIntervalMs)
+        }
+    }
+
     fun clearTrackedDeparture() {
         trackedTripId = null
         trackedStopRef = null
@@ -526,7 +554,7 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
         selectedDirection = 0
         errorMessage = null
         selectedStopRef = null
-        _stopDepartures.value = emptyList()
+        _stopDepartures.value = StopBoard()
         _busPositions.value = emptyList()
         launchSafely {
             isLoadingPositions = true
@@ -558,7 +586,7 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
         clearTrackedDeparture()
         selectedRouteNum = null
         selectedStopRef = null
-        _stopDepartures.value = emptyList()
+        _stopDepartures.value = StopBoard()
         _busPositions.value = emptyList()
         errorMessage = null
         lastUpdatedEpochMs = null
@@ -586,38 +614,28 @@ class GalwayBusViewModel(private val repository: GalwayBusRepository) : ViewMode
         if (stopRef == selectedStopRef) {
             selectedStopRef = null
             stopDeparturesJob?.cancel()
-            _stopDepartures.value = emptyList()
+            _stopDepartures.value = StopBoard()
             return
          }
         selectedStopRef = stopRef
-        _stopDepartures.value = emptyList()
-        launchSafely {
-            refreshStopDeparturesInternal(stopRef, showLoading = true)
-        }
+        _stopDepartures.value = StopBoard()
         startStopDeparturesPolling(stopRef)
     }
 
-    private suspend fun refreshStopDeparturesInternal(stopRef: String, showLoading: Boolean = false) {
-        if (showLoading) isLoadingDepartures = true
-        try {
-            val departures = repository.getStopDeparturesWithLive(stopRef).times
-            // Only apply if this stop is still the selected one
-            if (selectedStopRef == stopRef) _stopDepartures.value = departures
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Leave whatever is on screen; a failed poll is not evidence of no departures.
-        } finally {
-            if (showLoading) isLoadingDepartures = false
-        }
+    /** Tries the expanded stop's departures again now, rather than at the next refresh. */
+    fun retryStopDepartures() {
+        val stopRef = selectedStopRef ?: return
+        _stopDepartures.value = StopBoard()
+        startStopDeparturesPolling(stopRef)
     }
 
     private fun startStopDeparturesPolling(stopRef: String) {
         stopDeparturesJob?.cancel()
         stopDeparturesJob = launchSafely {
             while (isActive) {
+                val fetched = fetchDepartures(stopRef)
+                _stopDepartures.update { it.after(fetched) }
                 delay(autoRefreshIntervalMs)
-                refreshStopDeparturesInternal(stopRef, showLoading = false)
             }
         }
     }

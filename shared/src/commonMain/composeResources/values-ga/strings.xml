@@ -115,6 +115,8 @@
     <!-- Route detail -->
     <string name="direction_numbered">Treo %1$d</string>
     <string name="loading_departures">Imeachtaí á lódáil…</string>
+    <string name="departures_failed">Níorbh fhéidir na himeachtaí a lódáil</string>
+    <string name="retry">Bain triail eile as</string>
     <string name="no_more_departures">Níl aon imeacht eile inniu</string>
     <string name="select_route">Roghnaigh bealach ón liosta chun\nbusanna beo, stadanna agus léarscáil a fheiceáil</string>
     <plurals name="route_stops_hint">

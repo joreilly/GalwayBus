@@ -37,11 +37,11 @@
     <string name="no_buses_reporting">No buses reporting right now</string>
     <string name="service_may_not_be_running">Service may not be running</string>
     <string name="live_feed_unavailable">Live bus feed unavailable</string>
-    <string name="live_feed_unavailable_detail">Buses are probably running — we just can\'t reach the tracking service. Retrying.</string>
+    <string name="live_feed_unavailable_detail">Buses are probably running — we just can't reach the tracking service. Retrying.</string>
     <string name="not_live_positions">Not live — last known positions</string>
 
     <!-- Scan -->
-    <string name="scan_point_camera">Point your camera at the stop\'s number</string>
+    <string name="scan_point_camera">Point your camera at the stop's number</string>
 
     <!-- Nearby -->
     <string name="location_permission_needed">Location permission needed</string>
@@ -108,6 +108,8 @@
     <!-- Route detail -->
     <string name="direction_numbered">Direction %1$d</string>
     <string name="loading_departures">Loading departures…</string>
+    <string name="departures_failed">Couldn't load departures</string>
+    <string name="retry">Retry</string>
     <string name="no_more_departures">No more departures today</string>
     <string name="select_route">Select a route from the list to\nview live buses, stops, and map</string>
     <plurals name="route_stops_hint">

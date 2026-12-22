@@ -520,8 +520,8 @@ fun GalwayBusApp(
             ModalBottomSheet(onDismissRequest = { viewModel.clearMapStop() }) {
                 MapStopSheetContent(
                     stop = stop,
-                    departures = sheetDepartures,
-                    isLoading = viewModel.isLoadingMapStop,
+                    board = sheetDepartures,
+                    onRetry = { viewModel.retryMapStop() },
                     isFavourite = favourites.any { it.stopRef == stop.stop_ref },
                     nowMs = nowMs,
                     onToggleFavourite = { viewModel.toggleFavourite(stop) },
@@ -1025,8 +1025,8 @@ private fun distanceLabel(meters: Double): String = when {
 @Composable
 private fun MapStopSheetContent(
     stop: Stop,
-    departures: List<DepartureTime>,
-    isLoading: Boolean,
+    board: StopBoard,
+    onRetry: () -> Unit,
     isFavourite: Boolean,
     nowMs: Long,
     onToggleFavourite: () -> Unit,
@@ -1061,8 +1061,8 @@ private fun MapStopSheetContent(
         }
         Spacer(Modifier.height(8.dp))
         StopDeparturesSection(
-            departures = departures,
-            isLoading = isLoading,
+            board = board,
+            onRetry = onRetry,
             nowMs = nowMs,
             onDepartureClick = onDepartureClick,
             startPadding = 20.dp
@@ -1081,6 +1081,8 @@ private fun BusTrackingView(
     val trackedTripId = viewModel.trackedTripId
     val trackedStopRef = viewModel.trackedStopRef
     val trackedDeparture = viewModel.trackedDeparture
+
+    LaunchedEffect(trackedTripId, trackedStopRef) { viewModel.keepTrackedDepartureFresh() }
 
     // Show only the bus for the departure the user tapped, plus the targeted stop. The repository
     // attaches a vehicle only on a trustworthy link (see matchVehicle — it will not guess by
@@ -1567,9 +1569,9 @@ private fun FavouritesPanel(
                         FavouriteStopCard(
                             name = stopsByRef[fav.stopRef]?.displayName() ?: fav.name,
                             stopId = fav.stopId,
-                            departures = departuresByStop[fav.stopRef],
+                            board = departuresByStop[fav.stopRef] ?: StopBoard(),
                             nowMs = nowMs,
-                            updatedMs = viewModel.favouritesUpdatedMs,
+                            onRetry = { viewModel.refreshFavouriteDepartures() },
                             isRefreshing = viewModel.isLoadingFavourites,
                             onRemove = { viewModel.removeFavourite(fav.stopRef) },
                             onDepartureClick = { onDepartureClick(it, fav.stopRef) }
@@ -1682,13 +1684,15 @@ private fun TrackChevron() {
 private fun FavouriteStopCard(
     name: String,
     stopId: String,
-    departures: List<DepartureTime>?,
+    board: StopBoard,
     nowMs: Long,
-    updatedMs: Long?,
+    onRetry: () -> Unit,
     isRefreshing: Boolean,
     onRemove: () -> Unit,
     onDepartureClick: (DepartureTime) -> Unit
 ) {
+    val departures = board.departures
+    val updatedMs = board.updatedMs
     // Routes serving this stop, derived from its upcoming departures.
     val routes = departures?.map { it.timetable_id }?.distinct()?.sorted().orEmpty()
 
@@ -1739,6 +1743,10 @@ private fun FavouriteStopCard(
             }
             Spacer(Modifier.height(6.dp))
             when {
+                departures == null && board.failed -> DeparturesFailed(
+                    onRetry,
+                    Modifier.padding(start = 16.dp, end = 4.dp)
+                )
                 departures == null -> Row(
                     Modifier.fillMaxWidth().padding(start = FAVOURITE_DEPARTURES_INDENT, end = 16.dp, top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -1990,8 +1998,8 @@ private fun DetailPane(
             directionHeadsigns = directionHeadsigns,
             onSelectDirection = { viewModel.selectDirection(it) },
             selectedStopRef = viewModel.selectedStopRef,
-            departures = stopDepartures,
-            isLoadingDepartures = viewModel.isLoadingDepartures,
+            board = stopDepartures,
+            onRetryDepartures = { viewModel.retryStopDepartures() },
             onStopClick = { viewModel.selectStop(it) },
             favouriteRefs = favourites.map { it.stopRef }.toSet(),
             onToggleFavourite = { viewModel.toggleFavourite(it) },
@@ -2398,8 +2406,8 @@ private fun RouteStopsPanel(
     directionHeadsigns: List<String>,
     onSelectDirection: (Int) -> Unit,
     selectedStopRef: String?,
-    departures: List<DepartureTime>,
-    isLoadingDepartures: Boolean,
+    board: StopBoard,
+    onRetryDepartures: () -> Unit,
     onStopClick: (String) -> Unit,
     favouriteRefs: Set<String>,
     onToggleFavourite: (Stop) -> Unit,
@@ -2464,8 +2472,8 @@ private fun RouteStopsPanel(
                     }
                     if (expanded) {
                         StopDeparturesSection(
-                            departures = departures,
-                            isLoading = isLoadingDepartures,
+                            board = board,
+                            onRetry = onRetryDepartures,
                             nowMs = nowMs,
                             onDepartureClick = onDepartureClick
                         )
@@ -2477,17 +2485,33 @@ private fun RouteStopsPanel(
     }
 }
 
+/** Departures couldn't be fetched and there are no earlier ones to show, which isn't "none due". */
+@Composable
+private fun DeparturesFailed(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(Res.string.departures_failed),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
+    }
+}
+
 @Composable
 private fun StopDeparturesSection(
-    departures: List<DepartureTime>,
-    isLoading: Boolean,
+    board: StopBoard,
+    onRetry: () -> Unit,
     nowMs: Long,
     onDepartureClick: ((DepartureTime) -> Unit)? = null,
     startPadding: Dp = 44.dp
 ) {
+    val departures = board.departures
     Column(Modifier.fillMaxWidth().padding(start = startPadding, end = 16.dp, bottom = 12.dp)) {
         when {
-            isLoading -> {
+            departures == null && board.failed -> DeparturesFailed(onRetry)
+            departures == null -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
@@ -2557,6 +2581,15 @@ private fun StopDeparturesSection(
                     }
                 }
             }
+        }
+        // Refreshes have been failing long enough for the times above to mislead.
+        board.updatedMs?.takeIf { nowMs - it > STALE_AFTER_MS }?.let { updatedMs ->
+            Text(
+                stringResource(Res.string.last_updated_retrying, timeAgoLabel(updatedMs, nowMs)),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 6.dp)
+            )
         }
     }
 }
