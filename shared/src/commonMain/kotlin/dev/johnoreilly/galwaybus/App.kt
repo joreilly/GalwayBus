@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOff
@@ -34,10 +35,14 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -82,6 +87,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import galwaybus.shared.generated.resources.*
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** Whether the app is currently rendering dark — honours the in-app theme override, not just the OS. */
 private val LocalDarkTheme = staticCompositionLocalOf { false }
@@ -1659,30 +1666,59 @@ private fun FavouritesPanel(
                 onRefresh = { viewModel.refreshFavouriteDepartures() },
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
+                val listState = rememberLazyListState()
+                // Keyed by stop, not index: the count above the cards is a list item too.
+                val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+                    val target = to.key as? String ?: return@rememberReorderableLazyListState
+                    viewModel.moveFavourite(from.key as String, target)
+                }
+                // Said once here rather than on every card; a card whose own data is old says so.
+                val updatedMs = favourites.mapNotNull { departuresByStop[it.stopRef]?.updatedMs }.maxOrNull()
                 LazyColumn(
                     Modifier.fillMaxSize(),
+                    state = listState,
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
+                        val count = pluralStringResource(Res.plurals.saved_stops, favourites.size, favourites.size)
+                        val freshness = when {
+                            viewModel.isLoadingFavourites -> stringResource(Res.string.updating)
+                            updatedMs != null -> stringResource(Res.string.updated, timeAgoLabel(updatedMs, nowMs))
+                            else -> null
+                        }
                         Text(
-                            pluralStringResource(Res.plurals.saved_stops, favourites.size, favourites.size),
+                            listOfNotNull(count, freshness).joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 4.dp)
                         )
                     }
-                    items(favourites, key = { it.stopRef }) { fav ->
-                        FavouriteStopCard(
-                            name = stopsByRef[fav.stopRef]?.displayName() ?: fav.name,
-                            stopId = fav.stopId,
-                            board = departuresByStop[fav.stopRef] ?: StopBoard(),
-                            nowMs = nowMs,
-                            onRetry = { viewModel.refreshFavouriteDepartures() },
-                            isRefreshing = viewModel.isLoadingFavourites,
-                            onRemove = { removeWithUndo(fav.stopRef) },
-                            onDepartureClick = { onDepartureClick(it, fav.stopRef) }
-                        )
+                    itemsIndexed(favourites, key = { _, fav -> fav.stopRef }) { index, fav ->
+                        ReorderableItem(reorderState, key = fav.stopRef) {
+                            val stop = stopsByRef[fav.stopRef]
+                            val moveUp = favourites.getOrNull(index - 1)?.let { above ->
+                                { viewModel.moveFavourite(fav.stopRef, above.stopRef) }
+                            }
+                            val moveDown = favourites.getOrNull(index + 1)?.let { below ->
+                                { viewModel.moveFavourite(fav.stopRef, below.stopRef) }
+                            }
+                            FavouriteStopCard(
+                                name = stop?.displayName() ?: fav.name,
+                                stopId = fav.stopId,
+                                direction = stop?.direction,
+                                stopRoutes = stop?.routes,
+                                board = departuresByStop[fav.stopRef] ?: StopBoard(),
+                                nowMs = nowMs,
+                                onRetry = { viewModel.refreshFavouriteDepartures() },
+                                isRefreshing = viewModel.isLoadingFavourites,
+                                onRemove = { removeWithUndo(fav.stopRef) },
+                                onDepartureClick = { onDepartureClick(it, fav.stopRef) },
+                                dragModifier = if (favourites.size > 1) Modifier.draggableHandle() else null,
+                                onMoveUp = moveUp,
+                                onMoveDown = moveDown
+                            )
+                        }
                     }
                 }
             }
@@ -1775,6 +1811,10 @@ private val FAVOURITE_DEPARTURES_INDENT = 64.dp
 /** Age at which auto-refreshed live data is flagged as stale (refresh cycle is 30s). */
 private const val STALE_AFTER_MS = 120_000L
 
+/** Departures on a saved stop's card, so that several stops fit on screen, and once expanded. */
+private const val COLLAPSED_DEPARTURES = 2
+private const val EXPANDED_DEPARTURES = 4
+
 /** Trailing chevron marking a departure row as tappable (opens bus tracking). */
 @Composable
 private fun TrackChevron() {
@@ -1791,17 +1831,26 @@ private fun TrackChevron() {
 private fun FavouriteStopCard(
     name: String,
     stopId: String,
+    /** Where this stop's buses head, which tells apart the two sides of a road; null if unknown. */
+    direction: String?,
+    /** Routes serving the stop; null until the stop list has loaded. */
+    stopRoutes: List<String>?,
     board: StopBoard,
     nowMs: Long,
     onRetry: () -> Unit,
     isRefreshing: Boolean,
     onRemove: () -> Unit,
-    onDepartureClick: (DepartureTime) -> Unit
+    onDepartureClick: (DepartureTime) -> Unit,
+    /** Makes the handle drag the card; null when there's nothing to reorder it with. */
+    dragModifier: Modifier?,
+    /** The same moves for screen readers, which can't drag; null at that end of the list. */
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?
 ) {
     val departures = board.departures
     val updatedMs = board.updatedMs
-    // Routes serving this stop, derived from its upcoming departures.
-    val routes = departures?.map { it.timetable_id }?.distinct()?.sorted().orEmpty()
+    val routes = stopRoutes ?: departures?.map { it.timetable_id }?.distinct()?.sorted().orEmpty()
+    var expanded by rememberSaveable { mutableStateOf(false) }
 
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -1809,15 +1858,36 @@ private fun FavouriteStopCard(
                 Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Filled.Place,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(26.dp)
-                    )
+                if (dragModifier != null) {
+                    val upLabel = stringResource(Res.string.move_up)
+                    val downLabel = stringResource(Res.string.move_down)
+                    Box(
+                        dragModifier.size(40.dp).semantics {
+                            customActions = listOfNotNull(
+                                onMoveUp?.let { CustomAccessibilityAction(upLabel) { it(); true } },
+                                onMoveDown?.let { CustomAccessibilityAction(downLabel) { it(); true } }
+                            )
+                        },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.DragHandle,
+                            contentDescription = stringResource(Res.string.cd_reorder),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                } else {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.Place,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         name,
@@ -1825,19 +1895,30 @@ private fun FavouriteStopCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    direction?.let {
+                        Text(
+                            stringResource(Res.string.towards, it),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
-                        stringResource(Res.string.stop_label, stopId),
+                        (listOf(stringResource(Res.string.stop_label, stopId)) + routes).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    if (routes.isNotEmpty()) {
-                        FlowRow(
-                            modifier = Modifier.padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            routes.forEach { RouteChip(it) }
-                        }
+                }
+                if ((departures?.size ?: 0) > COLLAPSED_DEPARTURES) {
+                    IconButton(onClick = { expanded = !expanded }) {
+                        Icon(
+                            if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                            contentDescription = stringResource(if (expanded) Res.string.cd_collapse else Res.string.cd_expand),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
                 IconButton(onClick = onRemove) {
@@ -1872,51 +1953,23 @@ private fun FavouriteStopCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)
                 )
-                else -> FavouriteDepartures(departures, nowMs, onDepartureClick)
+                else -> FavouriteDepartures(
+                    departures.take(if (expanded) EXPANDED_DEPARTURES else COLLAPSED_DEPARTURES),
+                    nowMs,
+                    onDepartureClick
+                )
             }
 
-            // Freshness footer; goes loud once the data is old enough to mislead.
-            if (updatedMs != null) {
-                val stale = !isRefreshing && nowMs - updatedMs > STALE_AFTER_MS
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (isRefreshing) {
-                        CircularProgressIndicator(Modifier.size(10.dp), strokeWidth = 1.5.dp)
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Text(
-                        when {
-                            isRefreshing -> stringResource(Res.string.updating)
-                            stale -> stringResource(Res.string.last_updated_retrying, timeAgoLabel(updatedMs, nowMs))
-                            else -> stringResource(Res.string.updated, timeAgoLabel(updatedMs, nowMs))
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (stale) MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+            // Only once the data is old enough to mislead; otherwise the top of the list says it.
+            if (updatedMs != null && !isRefreshing && nowMs - updatedMs > STALE_AFTER_MS) {
+                Text(
+                    stringResource(Res.string.last_updated_retrying, timeAgoLabel(updatedMs, nowMs)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                )
             }
         }
-    }
-}
-
-/** A small outlined pill listing a route that serves the stop (metadata, not a live departure). */
-@Composable
-private fun RouteChip(route: String) {
-    Box(
-        Modifier
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 1.dp)
-            .defaultMinSize(minWidth = 24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            route,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -1994,7 +2047,7 @@ private fun LiveTimeText(isLive: Boolean, text: String, style: TextStyle, color:
     }
 }
 
-/** Next departure as a prominent hero, then up to 3 more compact rows. */
+/** Next departure as a prominent hero, then the rest as compact rows. */
 @Composable
 private fun FavouriteDepartures(
     departures: List<DepartureTime>,
@@ -2034,7 +2087,7 @@ private fun FavouriteDepartures(
             }
         }
 
-        val later = departures.drop(1).take(3)
+        val later = departures.drop(1)
         if (later.isNotEmpty()) {
             HorizontalDivider(Modifier.padding(vertical = 2.dp))
             later.forEach { dep ->

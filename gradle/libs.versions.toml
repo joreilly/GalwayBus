@@ -37,6 +37,7 @@ maps-compose = "10.0.0"
 # must stay in sync with the composeMultiplatform version above (material3 is released on its own track)
 material3 = "1.13.0"
 mcp = "0.16.0"
+reorderable = "3.1.0"
 shadowPlugin = "9.6.1"
 
 [libraries]
@@ -66,6 +67,7 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "material3" }
 compose-material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "composeIconsExtended" }
 jetlime = { module = "io.github.pushpalroy:jetlime", version.ref = "jetlime" }
+reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }

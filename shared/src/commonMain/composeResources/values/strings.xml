@@ -31,6 +31,9 @@
     <string name="cd_track_this_bus">Track this bus</string>
     <string name="cd_add_favourite">Add favourite</string>
     <string name="cd_remove_favourite">Remove favourite</string>
+    <string name="cd_reorder">Reorder</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
 
     <!-- All buses map -->
     <string name="loading_live_buses">Loading live buses…</string>

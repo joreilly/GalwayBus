@@ -17,7 +17,7 @@ default_platform :android
 
 platform :android do
 
-    versionNum = 128
+    versionNum = 129
 
     before_all do
     end

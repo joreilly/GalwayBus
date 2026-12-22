@@ -32,6 +32,9 @@
     <string name="cd_track_this_bus">Lorg an bus seo</string>
     <string name="cd_add_favourite">Cuir leis na ceanáin</string>
     <string name="cd_remove_favourite">Bain de na ceanáin</string>
+    <string name="cd_reorder">Athordaigh</string>
+    <string name="move_up">Bog suas</string>
+    <string name="move_down">Bog síos</string>
 
     <!-- All buses map -->
     <string name="loading_live_buses">Busanna beo á lódáil…</string>
