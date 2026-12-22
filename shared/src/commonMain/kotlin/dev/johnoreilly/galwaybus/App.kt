@@ -35,6 +35,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -478,6 +479,7 @@ fun GalwayBusApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarScope = rememberCoroutineScope()
     val undoLabel = stringResource(Res.string.undo)
+    var bottomBarHeightPx by remember { mutableStateOf(0) }
 
     // Ticker driving the relative "updated Xs ago" / departure countdown labels
     var nowMs by remember { mutableStateOf(nowEpochMilliseconds()) }
@@ -593,7 +595,7 @@ fun GalwayBusApp(
                 )
             },
             bottomBar = {
-                NavigationBar {
+                NavigationBar(Modifier.onSizeChanged { bottomBarHeightPx = it.height }) {
                     visibleTopTabs.forEach { tab ->
                         NavigationBarItem(
                             selected = topTab == tab,
@@ -608,7 +610,14 @@ fun GalwayBusApp(
                     }
                 }
             },
-            snackbarHost = { SnackbarHost(snackbarHostState) }
+            snackbarHost = {
+                // Scaffold puts messages just above the bottom bar, which the keyboard covers while
+                // searching, so lift them by however much of it rises past the bar.
+                SnackbarHost(
+                    snackbarHostState,
+                    Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets(bottom = bottomBarHeightPx)))
+                )
+            }
         ) { padding ->
             when (topTab) {
                 TopTab.FAVOURITES -> FavouritesPanel(
