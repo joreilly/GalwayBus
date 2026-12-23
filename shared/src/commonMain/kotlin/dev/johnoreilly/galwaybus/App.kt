@@ -41,6 +41,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalFocusManager
@@ -1465,12 +1466,13 @@ private fun TrackingInfoCard(
                     }
                 }
                 val freshness = trackedBus?.let { timeAgoIsoLabel(it.modified_timestamp, nowMs) }
+                val position = when {
+                    trackedBus == null -> stringResource(Res.string.bus_not_reporting)
+                    freshness.isNullOrEmpty() -> stringResource(Res.string.live_position)
+                    else -> stringResource(Res.string.position_updated, freshness)
+                }
                 Text(
-                    text = when {
-                        trackedBus == null -> stringResource(Res.string.bus_not_reporting)
-                        freshness.isNullOrEmpty() -> stringResource(Res.string.live_position)
-                        else -> stringResource(Res.string.position_updated, freshness)
-                    },
+                    text = listOfNotNull(position, trackedBus?.vehicle_id?.let { "🚌 #$it" }).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1666,8 +1668,16 @@ private fun FavouritesPanel(
                 onRefresh = { viewModel.refreshFavouriteDepartures() },
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
+                // Reordering and removing are occasional, so their controls stay out of the way of the
+                // times until asked for.
+                var editing by rememberSaveable { mutableStateOf(false) }
+                NavigationBackHandler(
+                    state = rememberNavigationEventState(NavigationEventInfo.None),
+                    isBackEnabled = editing,
+                    onBackCompleted = { editing = false }
+                )
                 val listState = rememberLazyListState()
-                // Keyed by stop, not index: the count above the cards is a list item too.
+                // Keyed by stop, not index: the line above the cards is a list item too.
                 val reorderState = rememberReorderableLazyListState(listState) { from, to ->
                     val target = to.key as? String ?: return@rememberReorderableLazyListState
                     viewModel.moveFavourite(from.key as String, target)
@@ -1677,25 +1687,35 @@ private fun FavouritesPanel(
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = listState,
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item {
-                        val count = pluralStringResource(Res.plurals.saved_stops, favourites.size, favourites.size)
                         val freshness = when {
                             viewModel.isLoadingFavourites -> stringResource(Res.string.updating)
                             updatedMs != null -> stringResource(Res.string.updated, timeAgoLabel(updatedMs, nowMs))
-                            else -> null
+                            else -> ""
                         }
-                        Text(
-                            listOfNotNull(count, freshness).joinToString(" · "),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 4.dp)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                freshness,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).padding(start = 4.dp)
+                            )
+                            TextButton(onClick = { editing = !editing }) {
+                                Text(stringResource(if (editing) Res.string.done else Res.string.edit))
+                            }
+                        }
                     }
                     itemsIndexed(favourites, key = { _, fav -> fav.stopRef }) { index, fav ->
-                        ReorderableItem(reorderState, key = fav.stopRef) {
+                        ReorderableItem(
+                            reorderState,
+                            key = fav.stopRef,
+                            // Only while dragging. By default cards also slide when one above them
+                            // changes height, so they overlapped as departures loaded.
+                            animateItemModifier = if (reorderState.isAnyItemDragging) Modifier.animateItem() else Modifier
+                        ) {
                             val stop = stopsByRef[fav.stopRef]
                             val moveUp = favourites.getOrNull(index - 1)?.let { above ->
                                 { viewModel.moveFavourite(fav.stopRef, above.stopRef) }
@@ -1703,17 +1723,22 @@ private fun FavouritesPanel(
                             val moveDown = favourites.getOrNull(index + 1)?.let { below ->
                                 { viewModel.moveFavourite(fav.stopRef, below.stopRef) }
                             }
-                            FavouriteStopCard(
-                                name = stop?.displayName() ?: fav.name,
+                            val name = stop?.displayName() ?: fav.name
+                            if (!editing) FavouriteStopCard(
+                                name = name,
                                 stopId = fav.stopId,
                                 direction = stop?.direction,
-                                stopRoutes = stop?.routes,
                                 board = departuresByStop[fav.stopRef] ?: StopBoard(),
                                 nowMs = nowMs,
                                 onRetry = { viewModel.refreshFavouriteDepartures() },
                                 isRefreshing = viewModel.isLoadingFavourites,
+                                onStopClick = stop?.let { { viewModel.selectMapStop(it) } },
+                                onDepartureClick = { onDepartureClick(it, fav.stopRef) }
+                            ) else EditStopCard(
+                                name = name,
+                                stopId = fav.stopId,
+                                direction = stop?.direction,
                                 onRemove = { removeWithUndo(fav.stopRef) },
-                                onDepartureClick = { onDepartureClick(it, fav.stopRef) },
                                 dragModifier = if (favourites.size > 1) Modifier.draggableHandle() else null,
                                 onMoveUp = moveUp,
                                 onMoveDown = moveDown
@@ -1806,14 +1831,11 @@ private fun StopSearchResults(
     }
 }
 
-private val FAVOURITE_DEPARTURES_INDENT = 64.dp
-
 /** Age at which auto-refreshed live data is flagged as stale (refresh cycle is 30s). */
 private const val STALE_AFTER_MS = 120_000L
 
-/** Departures on a saved stop's card, so that several stops fit on screen, and once expanded. */
-private const val COLLAPSED_DEPARTURES = 2
-private const val EXPANDED_DEPARTURES = 4
+/** Times shown after a route's next bus, on a saved stop's card. */
+private const val LATER_TIMES = 2
 
 /** Trailing chevron marking a departure row as tappable (opens bus tracking). */
 @Composable
@@ -1826,117 +1848,74 @@ private fun TrackChevron() {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * A saved stop: its name, then a row for each route with the next bus and the times after it.
+ * Tapping the name opens all the stop's departures; tapping a row tracks that bus.
+ */
 @Composable
 private fun FavouriteStopCard(
     name: String,
     stopId: String,
-    /** Where this stop's buses head, which tells apart the two sides of a road; null if unknown. */
+    /** Where this stop's buses head. Shown only when there are no departures to say so. */
     direction: String?,
-    /** Routes serving the stop; null until the stop list has loaded. */
-    stopRoutes: List<String>?,
     board: StopBoard,
     nowMs: Long,
     onRetry: () -> Unit,
     isRefreshing: Boolean,
-    onRemove: () -> Unit,
-    onDepartureClick: (DepartureTime) -> Unit,
-    /** Makes the handle drag the card; null when there's nothing to reorder it with. */
-    dragModifier: Modifier?,
-    /** The same moves for screen readers, which can't drag; null at that end of the list. */
-    onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?
+    /** Null until the stop list has loaded. */
+    onStopClick: (() -> Unit)?,
+    onDepartureClick: (DepartureTime) -> Unit
 ) {
     val departures = board.departures
     val updatedMs = board.updatedMs
-    val routes = stopRoutes ?: departures?.map { it.timetable_id }?.distinct()?.sorted().orEmpty()
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    val stopLabel = stringResource(Res.string.stop_label, stopId)
 
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = onStopClick != null) { onStopClick?.invoke() }
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)
             ) {
-                if (dragModifier != null) {
-                    val upLabel = stringResource(Res.string.move_up)
-                    val downLabel = stringResource(Res.string.move_down)
-                    Box(
-                        dragModifier.size(40.dp).semantics {
-                            customActions = listOfNotNull(
-                                onMoveUp?.let { CustomAccessibilityAction(upLabel) { it(); true } },
-                                onMoveDown?.let { CustomAccessibilityAction(downLabel) { it(); true } }
-                            )
-                        },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Filled.DragHandle,
-                            contentDescription = stringResource(Res.string.cd_reorder),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                } else {
-                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.Place,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         name,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    direction?.let {
-                        Text(
-                            stringResource(Res.string.towards, it),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        (listOf(stringResource(Res.string.stop_label, stopId)) + routes).joinToString(" · "),
+                        stopId,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // A bare number means nothing read aloud.
+                        modifier = Modifier.semantics { contentDescription = stopLabel }
+                    )
+                }
+                // Not while loading: it would come and go as the times arrive.
+                if (direction != null && (departures?.isEmpty() ?: board.failed)) {
+                    Text(
+                        stringResource(Res.string.towards, direction),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if ((departures?.size ?: 0) > COLLAPSED_DEPARTURES) {
-                    IconButton(onClick = { expanded = !expanded }) {
-                        Icon(
-                            if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                            contentDescription = stringResource(if (expanded) Res.string.cd_collapse else Res.string.cd_expand),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                IconButton(onClick = onRemove) {
-                    Icon(
-                        Icons.Filled.Star,
-                        contentDescription = stringResource(Res.string.cd_remove_favourite),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
             }
-            Spacer(Modifier.height(6.dp))
             when {
                 departures == null && board.failed -> DeparturesFailed(
                     onRetry,
                     Modifier.padding(start = 16.dp, end = 4.dp)
                 )
                 departures == null -> Row(
-                    Modifier.fillMaxWidth().padding(start = FAVOURITE_DEPARTURES_INDENT, end = 16.dp, top = 2.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -1951,13 +1930,9 @@ private fun FavouriteStopCard(
                     stringResource(Res.string.no_more_departures),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
-                else -> FavouriteDepartures(
-                    departures.take(if (expanded) EXPANDED_DEPARTURES else COLLAPSED_DEPARTURES),
-                    nowMs,
-                    onDepartureClick
-                )
+                else -> departuresByRoute(departures).forEach { RouteDeparturesRow(it, nowMs, onDepartureClick) }
             }
 
             // Only once the data is old enough to mislead; otherwise the top of the list says it.
@@ -1966,7 +1941,115 @@ private fun FavouriteStopCard(
                     stringResource(Res.string.last_updated_retrying, timeAgoLabel(updatedMs, nowMs)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+/** One route at a saved stop: "401 Dr. Mannix Road", "then 20:52, 21:12", and the next bus's time. */
+@Composable
+private fun RouteDeparturesRow(route: RouteDepartures, nowMs: Long, onDepartureClick: (DepartureTime) -> Unit) {
+    val next = route.next
+    val later = route.later.take(LATER_TIMES).map { it.countdownLabel(nowMs) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(
+                enabled = next.tripId != null,
+                onClickLabel = stringResource(Res.string.cd_track_this_bus)
+            ) { onDepartureClick(next) }
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RouteBadge(next.timetable_id, large = true)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                next.display_name,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (later.isNotEmpty()) {
+                Text(
+                    stringResource(Res.string.then_times, later.joinToString(", ")),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        DepartureTimeText(next, nowMs, MaterialTheme.typography.titleLarge, stacked = true)
+    }
+}
+
+/** A saved stop while the list is being edited: what it is, a handle to drag it by, and its star. */
+@Composable
+private fun EditStopCard(
+    name: String,
+    stopId: String,
+    /** Tells apart the two sides of a road; null if unknown. */
+    direction: String?,
+    onRemove: () -> Unit,
+    /** Makes the handle drag the card; null when there's nothing to reorder it with. */
+    dragModifier: Modifier?,
+    /** The same moves for screen readers, which can't drag; null at that end of the list. */
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?
+) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (dragModifier != null) {
+                val upLabel = stringResource(Res.string.move_up)
+                val downLabel = stringResource(Res.string.move_down)
+                Box(
+                    dragModifier.size(48.dp).semantics {
+                        customActions = listOfNotNull(
+                            onMoveUp?.let { CustomAccessibilityAction(upLabel) { it(); true } },
+                            onMoveDown?.let { CustomAccessibilityAction(downLabel) { it(); true } }
+                        )
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.DragHandle,
+                        contentDescription = stringResource(Res.string.cd_reorder),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                Text(
+                    name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    listOfNotNull(direction?.let { stringResource(Res.string.towards, it) }, stopId).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(onClick = onRemove) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = stringResource(Res.string.cd_remove_favourite),
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -2044,78 +2127,6 @@ private fun LiveTimeText(isLive: Boolean, text: String, style: TextStyle, color:
             Spacer(Modifier.width(4.dp))
         }
         Text(text, style = style, color = color)
-    }
-}
-
-/** Next departure as a prominent hero, then the rest as compact rows. */
-@Composable
-private fun FavouriteDepartures(
-    departures: List<DepartureTime>,
-    nowMs: Long,
-    onDepartureClick: (DepartureTime) -> Unit
-) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        val next = departures.first()
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(enabled = next.tripId != null) { onDepartureClick(next) }
-                .padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            RouteBadge(next.timetable_id, large = true)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    next.display_name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (next.vehicleId != null) {
-                    Text(
-                        "🚌 #${next.vehicleId}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
-                }
-            }
-            DepartureTimeText(next, nowMs, MaterialTheme.typography.titleLarge, stacked = true)
-            if (next.tripId != null) {
-                Spacer(Modifier.width(4.dp))
-                TrackChevron()
-            }
-        }
-
-        val later = departures.drop(1)
-        if (later.isNotEmpty()) {
-            HorizontalDivider(Modifier.padding(vertical = 2.dp))
-            later.forEach { dep ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = dep.tripId != null) { onDepartureClick(dep) }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RouteBadge(dep.timetable_id, large = false)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        dep.display_name,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    DepartureTimeText(dep, nowMs, MaterialTheme.typography.labelMedium)
-                    if (dep.tripId != null) {
-                        Spacer(Modifier.width(4.dp))
-                        TrackChevron()
-                    }
-                }
-            }
-        }
     }
 }
 
