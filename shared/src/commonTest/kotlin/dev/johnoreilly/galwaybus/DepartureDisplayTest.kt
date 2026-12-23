@@ -73,4 +73,16 @@ class DepartureDisplayTest {
         assertEquals(2487, dep(2487).shownDelaySeconds, "Buses do run 40 minutes late")
         assertNull(dep(null).shownDelaySeconds)
     }
+
+    @Test
+    fun departuresAreGroupedByRouteAndDestinationSoonestFirst() {
+        fun dep(route: String, to: String, trip: String) =
+            dev.johnoreilly.galwaybus.model.DepartureTime(to, route, tripId = trip)
+        val grouped = departuresByRoute(
+            listOf(dep("404", "Newcastle", "1"), dep("405", "Rahoon", "2"), dep("404", "Newcastle", "3"), dep("404", "City", "4"))
+        )
+        assertEquals(listOf("1", "2", "4"), grouped.map { it.next.tripId })
+        assertEquals(listOf(listOf("3"), emptyList(), emptyList()), grouped.map { g -> g.later.map { it.tripId } })
+        assertEquals(emptyList(), departuresByRoute(emptyList()))
+    }
 }

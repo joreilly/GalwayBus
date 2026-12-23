@@ -34,6 +34,9 @@
     <string name="cd_reorder">Reorder</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
+    <string name="edit">Edit</string>
+    <string name="done">Done</string>
+    <string name="then_times">then %1$s</string>
 
     <!-- All buses map -->
     <string name="loading_live_buses">Loading live buses…</string>
@@ -107,10 +110,6 @@
     <string name="saved_to_my_stops">Saved to My stops</string>
     <string name="removed_from_my_stops">Removed from My stops</string>
     <string name="undo">Undo</string>
-    <plurals name="saved_stops">
-        <item quantity="one">%1$d saved stop</item>
-        <item quantity="other">%1$d saved stops</item>
-    </plurals>
 
     <!-- Updated / time-ago -->
     <string name="updating">Updating…</string>

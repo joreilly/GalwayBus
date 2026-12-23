@@ -65,3 +65,14 @@ private const val MAX_PLAUSIBLE_EARLY_SECONDS = 10 * 60
  */
 val DepartureTime.shownDelaySeconds: Int?
     get() = delaySeconds?.takeIf { it >= -MAX_PLAUSIBLE_EARLY_SECONDS }
+
+/** Departures of one route towards one place: the [next] of them, and those after it. */
+internal data class RouteDepartures(val next: DepartureTime, val later: List<DepartureTime>)
+
+/**
+ * [departures] with one entry per route and destination, soonest first, so a list says "401 Dr.
+ * Mannix Road" once with its times rather than once for every bus.
+ */
+internal fun departuresByRoute(departures: List<DepartureTime>): List<RouteDepartures> =
+    departures.groupBy { it.timetable_id to it.display_name }.values
+        .map { RouteDepartures(it.first(), it.drop(1)) }
