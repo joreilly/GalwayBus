@@ -1,0 +1,29 @@
+Know when your bus is coming, and when to leave for it.
+
+Galway Bus shows live times for buses in Galway city, so you can see at a glance how long you have.
+
+YOUR STOPS, FIRST THING
+• Save the stops you use and see the next buses as soon as you open the app
+• See whether a bus is running early or late
+• Live times are marked, so you can tell them from timetable times
+
+FOLLOW YOUR BUS
+• Watch your bus move on the map, stop by stop
+• Ask to be notified 2 or 5 minutes before it reaches your stop
+
+FIND A STOP
+• See the stops nearest to you
+• Search every stop by name or number
+• Point your camera at the number on a bus stop sign to get its times
+• Browse each route and see its buses on the map
+
+MADE TO SUIT YOU
+• In English or Irish (Gaeilge)
+• Light and dark themes
+• On some newer Android phones, ask about buses in your own words with Ask GalwayBus
+
+Live times depend on the information buses send, so they can sometimes be missing or out of date.
+
+Galway Bus is an independent app. It isn't run by, or connected with, any bus company or public body. Bus information comes from the National Transport Authority.
+
+The app is open source: https://github.com/joreilly/GalwayBus
