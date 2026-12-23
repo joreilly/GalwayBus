@@ -1,1 +1,1 @@
-Galway Bus Information - App for https://github.com/joreilly/galway-bus-android
+Live Galway bus times, tracking on the map, and alerts for when to leave.
