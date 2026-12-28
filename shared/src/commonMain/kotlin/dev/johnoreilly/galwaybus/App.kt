@@ -9,7 +9,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -45,6 +48,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +66,10 @@ import com.pushpal.jetlime.JetLimeColumn
 import com.pushpal.jetlime.JetLimeDefaults
 import com.pushpal.jetlime.JetLimeEventDefaults
 import com.pushpal.jetlime.JetLimeExtendedEvent
+import dev.johnoreilly.galwaybus.account.AccountButton
+import dev.johnoreilly.galwaybus.account.AccountService
+import dev.johnoreilly.galwaybus.account.AccountSheet
+import dev.johnoreilly.galwaybus.account.RestoreStopsPrompt
 import dev.johnoreilly.galwaybus.location.NearbyStop
 import dev.johnoreilly.galwaybus.map.BusMapView
 import dev.johnoreilly.galwaybus.map.StopEta
@@ -79,12 +88,15 @@ import dev.johnoreilly.galwaybus.scan.isStopScanSupported
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import galwaybus.shared.generated.resources.*
@@ -155,9 +167,13 @@ fun App(
     /** Whether to show the bus being followed, having been opened from its notification. */
     openBusAlert: Boolean = false,
     onBusAlertOpened: () -> Unit = {},
+    /** Offers sign-in, on platforms that have it, so saved stops follow the user. */
+    accounts: AccountService? = null,
+    /** Crash reports and usage statistics, on platforms that have them. */
+    diagnostics: Diagnostics? = null,
 ) {
     val repository = remember { GalwayBusRepository() }
-    val viewModel = viewModel { GalwayBusViewModel(repository) }
+    val viewModel = viewModel { GalwayBusViewModel(repository, accounts = accounts, diagnostics = diagnostics) }
     LaunchedEffect(stopToOpen) {
         if (stopToOpen != null) {
             viewModel.openStop(stopToOpen)
@@ -221,12 +237,13 @@ private enum class ViewMode(val labelRes: StringResource) {
     STOPS(Res.string.view_stops), MAP(Res.string.view_map)
 }
 
-private enum class TopTab(val labelRes: StringResource, val icon: ImageVector) {
-    FAVOURITES(Res.string.tab_favourites, Icons.Filled.Star),
-    ROUTES(Res.string.tab_routes, Icons.AutoMirrored.Filled.List),
-    NEARBY(Res.string.tab_nearby, Icons.Filled.NearMe),
-    SCAN(Res.string.tab_scan, Icons.Filled.QrCodeScanner),
-    BUSES(Res.string.tab_buses, Icons.Filled.DirectionsBus)
+/** @property screenName What usage statistics call it, whatever the language. */
+private enum class TopTab(val labelRes: StringResource, val icon: ImageVector, val screenName: String) {
+    FAVOURITES(Res.string.tab_favourites, Icons.Filled.Star, "my_stops"),
+    ROUTES(Res.string.tab_routes, Icons.AutoMirrored.Filled.List, "routes"),
+    NEARBY(Res.string.tab_nearby, Icons.Filled.NearMe, "near_me"),
+    SCAN(Res.string.tab_scan, Icons.Filled.QrCodeScanner, "scan"),
+    BUSES(Res.string.tab_buses, Icons.Filled.DirectionsBus, "buses")
 }
 
 /** Tabs shown in the bottom bar — the camera "Scan" tab only where the platform supports it. */
@@ -502,6 +519,30 @@ fun GalwayBusApp(
     val snackbarScope = rememberCoroutineScope()
     val undoLabel = stringResource(Res.string.undo)
     var bottomBarHeightPx by remember { mutableStateOf(0) }
+    var showAccount by remember { mutableStateOf(false) }
+
+    if (showAccount) {
+        AccountSheet(
+            viewModel = viewModel,
+            onOpenSettings = { showAccount = false; onOpenSettings() },
+            onDismiss = { showAccount = false }
+        )
+    }
+
+    LaunchedEffect(currentScreen, topTab, viewModel.shareUsage) {
+        viewModel.screenShown(if (currentScreen == Screen.TRACKING) "tracking" else topTab.screenName)
+    }
+
+    LaunchedEffect(viewModel.justSignedIn) {
+        if (!viewModel.justSignedIn) return@LaunchedEffect
+        showAccount = false
+        // Merging the account's stops is usually quick enough to report together
+        val synced = withTimeoutOrNull(4.seconds) { viewModel.favouritesSynced.first { it } } != null
+        val count = viewModel.favourites.value.size
+        val message = if (synced && count > 0) getPluralString(Res.plurals.signed_in_synced, count, count) else getString(Res.string.signed_in)
+        snackbarScope.launch { snackbarHostState.showSnackbar(message) }
+        viewModel.signedInShown()
+    }
 
     // Ticker driving the relative "updated Xs ago" / departure countdown labels
     var nowMs by remember { mutableStateOf(nowEpochMilliseconds()) }
@@ -618,8 +659,12 @@ fun GalwayBusApp(
                             )
                         }
                         extraActions()
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.settings))
+                        if (viewModel.accountsSupported) {
+                            AccountButton(viewModel, onClick = { viewModel.clearAccountError(); showAccount = true })
+                        } else {
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.settings))
+                            }
                         }
                     },
                     colors = galwayAppBarColors()
@@ -1662,6 +1707,7 @@ private fun FavouritesPanel(
                 )
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = onBrowseRoutes) { Text(stringResource(Res.string.browse_routes)) }
+                RestoreStopsPrompt(viewModel)
             }
             else -> PullToRefreshBox(
                 isRefreshing = viewModel.isLoadingFavourites,
@@ -1708,6 +1754,7 @@ private fun FavouritesPanel(
                             }
                         }
                     }
+                    if (viewModel.askAboutUsage) item { UsagePrompt(viewModel) }
                     itemsIndexed(favourites, key = { _, fav -> fav.stopRef }) { index, fav ->
                         ReorderableItem(
                             reorderState,
@@ -2395,7 +2442,7 @@ private fun NotLiveChip(modifier: Modifier = Modifier) {
 
 /**
  * Full-screen settings: theme (system/light/dark), UI language (system/English/Gaeilge),
- * and the app version. Replaces the old overflow menu + About dialog.
+ * what is shared, and the app version. Replaces the old overflow menu + About dialog.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2419,31 +2466,48 @@ private fun SettingsScreen(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
         }
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            SettingsSectionHeader(stringResource(Res.string.theme))
-            SettingsRadioRow(stringResource(Res.string.theme_system), viewModel.themeMode == ThemeMode.SYSTEM) {
-                viewModel.selectThemeMode(ThemeMode.SYSTEM)
-            }
-            SettingsRadioRow(stringResource(Res.string.theme_light), viewModel.themeMode == ThemeMode.LIGHT) {
-                viewModel.selectThemeMode(ThemeMode.LIGHT)
-            }
-            SettingsRadioRow(stringResource(Res.string.theme_dark), viewModel.themeMode == ThemeMode.DARK) {
-                viewModel.selectThemeMode(ThemeMode.DARK)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                SettingsSectionHeader(stringResource(Res.string.theme))
+                SettingsRadioRow(stringResource(Res.string.theme_system), viewModel.themeMode == ThemeMode.SYSTEM) {
+                    viewModel.selectThemeMode(ThemeMode.SYSTEM)
+                }
+                SettingsRadioRow(stringResource(Res.string.theme_light), viewModel.themeMode == ThemeMode.LIGHT) {
+                    viewModel.selectThemeMode(ThemeMode.LIGHT)
+                }
+                SettingsRadioRow(stringResource(Res.string.theme_dark), viewModel.themeMode == ThemeMode.DARK) {
+                    viewModel.selectThemeMode(ThemeMode.DARK)
+                }
+
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+                SettingsSectionHeader(stringResource(Res.string.language))
+                // Match on the primary subtag so "ga-IE" still reads as Irish; null = follow device.
+                val currentLang = viewModel.appLanguage?.substringBefore('-')
+                val onPickLanguage: (String?) -> Unit = { tag ->
+                    viewModel.selectAppLanguage(tag)
+                    if (localeChangeRequiresRestart) showRestart = true
+                }
+                SettingsRadioRow(stringResource(Res.string.language_system), currentLang == null) { onPickLanguage(null) }
+                SettingsRadioRow(stringResource(Res.string.language_english), currentLang == "en") { onPickLanguage("en") }
+                SettingsRadioRow(stringResource(Res.string.language_irish), currentLang == "ga") { onPickLanguage("ga") }
+
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+                SettingsSectionHeader(stringResource(Res.string.privacy))
+                if (viewModel.diagnosticsSupported) {
+                    SettingsSwitchRow(stringResource(Res.string.share_usage), viewModel.shareUsage, viewModel::chooseUsage)
+                }
+                val uriHandler = LocalUriHandler.current
+                Text(
+                    stringResource(Res.string.privacy_policy),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { uriHandler.openUri(PRIVACY_POLICY_URL) }
+                        .padding(16.dp)
+                )
             }
 
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-
-            SettingsSectionHeader(stringResource(Res.string.language))
-            // Match on the primary subtag so "ga-IE" still reads as Irish; null = follow device.
-            val currentLang = viewModel.appLanguage?.substringBefore('-')
-            val onPickLanguage: (String?) -> Unit = { tag ->
-                viewModel.selectAppLanguage(tag)
-                if (localeChangeRequiresRestart) showRestart = true
-            }
-            SettingsRadioRow(stringResource(Res.string.language_system), currentLang == null) { onPickLanguage(null) }
-            SettingsRadioRow(stringResource(Res.string.language_english), currentLang == "en") { onPickLanguage("en") }
-            SettingsRadioRow(stringResource(Res.string.language_irish), currentLang == "ga") { onPickLanguage("ga") }
-
-            Spacer(Modifier.weight(1f))
             Text(
                 stringResource(Res.string.version, platform.appVersion.substringBefore(" (")),
                 style = MaterialTheme.typography.bodySmall,
@@ -2477,6 +2541,44 @@ private fun SettingsRadioRow(label: String, selected: Boolean, onSelect: () -> U
         RadioButton(selected = selected, onClick = onSelect)
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/**
+ * Asks once whether usage statistics can be shared. Among saved stops rather than at launch,
+ * so it is only put to people who have started using the app, and never blocks it.
+ */
+@Composable
+private fun UsagePrompt(viewModel: GalwayBusViewModel) {
+    val uriHandler = LocalUriHandler.current
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(Res.string.usage_prompt_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(Res.string.usage_prompt_body), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) }, contentPadding = PaddingValues(0.dp)) {
+                Text(stringResource(Res.string.privacy_policy))
+            }
+            // Alike, so that neither answer is nudged
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { viewModel.chooseUsage(false) }, Modifier.weight(1f)) { Text(stringResource(Res.string.dont_share)) }
+                OutlinedButton(onClick = { viewModel.chooseUsage(true) }, Modifier.weight(1f)) { Text(stringResource(Res.string.share)) }
+            }
+        }
     }
 }
 

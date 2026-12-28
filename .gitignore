@@ -31,3 +31,6 @@ api-*.json
 *.ipa
 *.app.dSYM.zip
 *.dSYM.zip
+
+# Firebase config for Google sign-in (see README); without it the app builds with sign-in hidden
+androidApp/google-services.json

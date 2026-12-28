@@ -150,4 +150,42 @@
     <string name="restart_to_apply_title">Restart to apply</string>
     <string name="restart_to_apply_body">Restart the app to change the language.</string>
     <string name="ok">OK</string>
+
+    <!-- Account -->
+    <string name="account_why">Sign in and your saved stops follow you to a new phone. You can use the app without it.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_in_failed">Couldn’t sign in. Check your connection and try again.</string>
+    <string name="sign_out_failed">Couldn’t sign out. Try again.</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_title">Delete your account?</string>
+    <string name="delete_account_body">Choose your Google account on the next screen to finish deleting. Your account and the stops saved to it will be gone for good; stops on this phone stay.</string>
+    <string name="delete_account_failed">Couldn’t delete the account. Check your connection and try again.</string>
+    <string name="cancel">Cancel</string>
+    <string name="cd_account_and_settings">Account and settings</string>
+    <string name="account_title">Keep your stops on all your devices</string>
+    <string name="manage_account">Manage account</string>
+    <string name="manage_account_body">Your account holds your name, email address and photo from Google, and your saved stops. Deleting it removes them all for good. The stops on this phone stay.</string>
+    <string name="used_before">Used Galway Bus before? Sign in to get your stops back.</string>
+    <string name="signed_in">Signed in</string>
+    <string name="waiting_to_sync">Waiting to sync</string>
+    <string name="account_offline">You’re offline. Connect and try again.</string>
+    <plurals name="stops_synced">
+        <item quantity="one">%1$d stop synced</item>
+        <item quantity="other">%1$d stops synced</item>
+    </plurals>
+    <plurals name="signed_in_synced">
+        <item quantity="one">Signed in · %1$d stop synced</item>
+        <item quantity="other">Signed in · %1$d stops synced</item>
+    </plurals>
+    <string name="continue_with_google">Continue with Google</string>
+
+    <!-- Privacy -->
+    <string name="privacy">Privacy</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="share_usage">Share usage statistics</string>
+    <string name="usage_prompt_title">Help improve Galway Bus?</string>
+    <string name="usage_prompt_body">Share which screens you use, through Google Firebase. Never your stops, exact location or account. You can change this in Settings.</string>
+    <string name="share">Share</string>
+    <string name="dont_share">Don’t share</string>
 </resources>

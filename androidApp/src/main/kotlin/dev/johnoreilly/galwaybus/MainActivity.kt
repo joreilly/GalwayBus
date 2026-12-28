@@ -16,8 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
+import dev.johnoreilly.galwaybus.account.FirebaseAccounts
 import dev.johnoreilly.galwaybus.agent.AskGalwayBusAction
 import dev.johnoreilly.galwaybus.agent.GalwayBusAgentViewModel
+import dev.johnoreilly.galwaybus.diagnostics.FirebaseDiagnostics
 import dev.johnoreilly.galwaybus.location.LocationController
 import dev.johnoreilly.galwaybus.scan.CameraController
 import kotlinx.coroutines.CompletableDeferred
@@ -99,6 +101,8 @@ class MainActivity : ComponentActivity() {
             openBusAlert = OpenBusAlertIntent.matches(intent)
         }
 
+        val accounts = FirebaseAccounts.get(this)
+        val diagnostics = FirebaseDiagnostics.get(this)
         setContent {
             App(
                 extraActions = { AskGalwayBusAction(agentViewModel) },
@@ -107,6 +111,8 @@ class MainActivity : ComponentActivity() {
                 busAlerts = AndroidBusAlerts,
                 openBusAlert = openBusAlert,
                 onBusAlertOpened = { openBusAlert = false },
+                accounts = accounts,
+                diagnostics = diagnostics,
             )
         }
     }
