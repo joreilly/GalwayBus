@@ -28,8 +28,7 @@
         <meta-data
                 android:name="com.google.android.geo.API_KEY"
                 android:value="${MAPS_API_KEY}"/>
-        <!-- Crash reports and usage statistics stay off until the user agrees (see Diagnostics) -->
-        <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false"/>
+        <!-- Usage statistics stay off until the user agrees (see Diagnostics) -->
         <meta-data android:name="firebase_analytics_collection_enabled" android:value="false"/>
         <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false"/>
         <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false"/>

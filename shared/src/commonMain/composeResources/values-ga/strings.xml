@@ -196,10 +196,9 @@
     <!-- Privacy -->
     <string name="privacy">Príobháideachas</string>
     <string name="privacy_policy">Polasaí príobháideachais</string>
-    <string name="share_crash_reports">Roinn tuairiscí tuairteála</string>
     <string name="share_usage">Roinn staitisticí úsáide</string>
-    <string name="diagnostics_title">Cabhraigh linn an aip a fheabhsú?</string>
-    <string name="diagnostics_body">Roinn tuairiscí tuairteála agus na scáileáin a úsáideann tú, trí Google Firebase. Ní roinntear do stadanna, do shuíomh cruinn ná do chuntas riamh. Is féidir é seo a athrú sna Socruithe.</string>
+    <string name="usage_prompt_title">Cabhraigh linn an aip a fheabhsú?</string>
+    <string name="usage_prompt_body">Roinn na scáileáin a úsáideann tú, trí Google Firebase. Ní roinntear do stadanna, do shuíomh cruinn ná do chuntas riamh. Is féidir é seo a athrú sna Socruithe.</string>
     <string name="share">Roinn</string>
     <string name="dont_share">Ná roinn</string>
 </resources>

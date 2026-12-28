@@ -244,29 +244,17 @@ class GalwayBusViewModel(
 
     val diagnosticsSupported: Boolean = diagnostics != null
 
-    var shareCrashReports by mutableStateOf(readPref(SHARE_CRASHES_PREF_KEY) == "1")
-        private set
-
     var shareUsage by mutableStateOf(readPref(SHARE_USAGE_PREF_KEY) == "1")
         private set
 
-    /** Whether the user has yet to say if anything can be shared. */
-    var askAboutDiagnostics by mutableStateOf(
-        diagnostics != null && readPref(SHARE_CRASHES_PREF_KEY) == null && readPref(SHARE_USAGE_PREF_KEY) == null
-    )
+    /** Whether the user has yet to say if usage statistics can be shared. */
+    var askAboutUsage by mutableStateOf(diagnostics != null && readPref(SHARE_USAGE_PREF_KEY) == null)
         private set
-
-    fun chooseCrashReports(enabled: Boolean) {
-        shareCrashReports = enabled
-        writePref(SHARE_CRASHES_PREF_KEY, if (enabled) "1" else "0")
-        askAboutDiagnostics = false
-        diagnostics?.setCrashReports(enabled)
-    }
 
     fun chooseUsage(enabled: Boolean) {
         shareUsage = enabled
         writePref(SHARE_USAGE_PREF_KEY, if (enabled) "1" else "0")
-        askAboutDiagnostics = false
+        askAboutUsage = false
         diagnostics?.setUsage(enabled)
     }
 
@@ -321,7 +309,6 @@ class GalwayBusViewModel(
 
     init {
         _favourites.value = repository.getFavouriteStops()
-        diagnostics?.setCrashReports(shareCrashReports)
         diagnostics?.setUsage(shareUsage)
         favouritesSync?.let { sync ->
             launchSafely { sync.run() }

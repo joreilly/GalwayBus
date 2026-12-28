@@ -169,7 +169,7 @@ fun App(
     onBusAlertOpened: () -> Unit = {},
     /** Offers sign-in, on platforms that have it, so saved stops follow the user. */
     accounts: AccountService? = null,
-    /** Crash reports and usage statistics, on platforms that have them, if the user agrees. */
+    /** Crash reports and usage statistics, on platforms that have them. */
     diagnostics: Diagnostics? = null,
 ) {
     val repository = remember { GalwayBusRepository() }
@@ -1754,7 +1754,7 @@ private fun FavouritesPanel(
                             }
                         }
                     }
-                    if (viewModel.askAboutDiagnostics) item { DiagnosticsPrompt(viewModel) }
+                    if (viewModel.askAboutUsage) item { UsagePrompt(viewModel) }
                     itemsIndexed(favourites, key = { _, fav -> fav.stopRef }) { index, fav ->
                         ReorderableItem(
                             reorderState,
@@ -2495,11 +2495,6 @@ private fun SettingsScreen(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
 
                 SettingsSectionHeader(stringResource(Res.string.privacy))
                 if (viewModel.diagnosticsSupported) {
-                    SettingsSwitchRow(
-                        stringResource(Res.string.share_crash_reports),
-                        viewModel.shareCrashReports,
-                        viewModel::chooseCrashReports
-                    )
                     SettingsSwitchRow(stringResource(Res.string.share_usage), viewModel.shareUsage, viewModel::chooseUsage)
                 }
                 val uriHandler = LocalUriHandler.current
@@ -2564,25 +2559,24 @@ private fun SettingsSwitchRow(label: String, checked: Boolean, onChange: (Boolea
 }
 
 /**
- * Asks once whether crash reports and usage can be shared. Among saved stops rather than at launch,
+ * Asks once whether usage statistics can be shared. Among saved stops rather than at launch,
  * so it is only put to people who have started using the app, and never blocks it.
  */
 @Composable
-private fun DiagnosticsPrompt(viewModel: GalwayBusViewModel) {
+private fun UsagePrompt(viewModel: GalwayBusViewModel) {
     val uriHandler = LocalUriHandler.current
-    val choose: (Boolean) -> Unit = { viewModel.chooseCrashReports(it); viewModel.chooseUsage(it) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(stringResource(Res.string.diagnostics_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.usage_prompt_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(Res.string.diagnostics_body), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.usage_prompt_body), style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = { uriHandler.openUri(PRIVACY_POLICY_URL) }, contentPadding = PaddingValues(0.dp)) {
                 Text(stringResource(Res.string.privacy_policy))
             }
             // Alike, so that neither answer is nudged
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { choose(false) }, Modifier.weight(1f)) { Text(stringResource(Res.string.dont_share)) }
-                OutlinedButton(onClick = { choose(true) }, Modifier.weight(1f)) { Text(stringResource(Res.string.share)) }
+                OutlinedButton(onClick = { viewModel.chooseUsage(false) }, Modifier.weight(1f)) { Text(stringResource(Res.string.dont_share)) }
+                OutlinedButton(onClick = { viewModel.chooseUsage(true) }, Modifier.weight(1f)) { Text(stringResource(Res.string.share)) }
             }
         }
     }

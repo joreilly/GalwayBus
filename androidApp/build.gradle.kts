@@ -118,7 +118,7 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
-    // Off until the user agrees (see Diagnostics)
+    // Analytics is off until the user agrees (see Diagnostics)
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.crashlytics)
     implementation(libs.androidx.credentials)

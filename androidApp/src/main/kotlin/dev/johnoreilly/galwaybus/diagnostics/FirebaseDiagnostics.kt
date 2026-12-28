@@ -9,16 +9,10 @@ import com.google.firebase.analytics.FirebaseAnalytics.ConsentType
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dev.johnoreilly.galwaybus.Diagnostics
 
-/** Crashlytics and Google Analytics. The manifest has both off, so they wait for the user's choice. */
+/** Crashlytics, always on, and Google Analytics, which the manifest has off until the user agrees. */
 class FirebaseDiagnostics private constructor(context: Context) : Diagnostics {
     private val crashlytics = FirebaseCrashlytics.getInstance()
     private val analytics = FirebaseAnalytics.getInstance(context)
-
-    override fun setCrashReports(enabled: Boolean) {
-        crashlytics.isCrashlyticsCollectionEnabled = enabled
-        // Crashes are still written to the device while off, and would be sent if later turned on
-        if (!enabled) crashlytics.deleteUnsentReports()
-    }
 
     override fun setUsage(enabled: Boolean) {
         analytics.setConsent(

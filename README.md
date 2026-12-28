@@ -86,8 +86,8 @@ options:
 
 ### Firebase (Android, optional)
 
-Signing in keeps saved stops in step between devices, using Firebase Auth and Firestore. Crash reports and
-usage statistics (Crashlytics and Google Analytics) stay off unless the user agrees. All of it needs a
+Signing in keeps saved stops in step between devices, using Firebase Auth and Firestore. Crash reports
+(Crashlytics) are always on; usage statistics (Google Analytics) stay off unless the user agrees. All of it needs a
 `google-services.json` from your own Firebase project in `androidApp/`; without one the app builds
 and runs as normal, without any of them.
 
