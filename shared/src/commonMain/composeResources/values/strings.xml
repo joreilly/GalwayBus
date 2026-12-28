@@ -150,4 +150,18 @@
     <string name="restart_to_apply_title">Restart to apply</string>
     <string name="restart_to_apply_body">Restart the app to change the language.</string>
     <string name="ok">OK</string>
+
+    <!-- Account -->
+    <string name="account">Account</string>
+    <string name="account_why">Sign in to keep your saved stops on all your devices. You can use the app without it.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="account_synced">Your saved stops are kept in this account.</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_in_failed">Couldn’t sign in. Check your connection and try again.</string>
+    <string name="sign_out_failed">Couldn’t sign out. Try again.</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_title">Delete your account?</string>
+    <string name="delete_account_body">This deletes your account and the stops saved to it. Stops on this phone stay. Google will ask you to confirm it’s you.</string>
+    <string name="delete_account_failed">Couldn’t delete the account. Check your connection and try again.</string>
+    <string name="cancel">Cancel</string>
 </resources>

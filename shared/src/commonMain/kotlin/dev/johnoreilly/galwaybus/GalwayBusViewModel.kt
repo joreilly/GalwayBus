@@ -5,6 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.johnoreilly.galwaybus.account.Account
+import dev.johnoreilly.galwaybus.account.AccountResult
+import dev.johnoreilly.galwaybus.account.AccountService
+import dev.johnoreilly.galwaybus.account.FavouritesSync
 import dev.johnoreilly.galwaybus.location.LocationProvider
 import dev.johnoreilly.galwaybus.location.LocationResult
 import dev.johnoreilly.galwaybus.location.NearbyStop
@@ -31,6 +35,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+
+/** Which account action failed, for the message in Settings. */
+enum class AccountError { SIGN_IN, SIGN_OUT, DELETE }
 
 /** State of the "stops near me" screen. */
 sealed interface NearbyState {
@@ -62,7 +69,9 @@ data class StopBoard(
 
 class GalwayBusViewModel(
     private val repository: GalwayBusRepository,
-    private val autoRefreshIntervalMs: Long = 30_000L
+    private val autoRefreshIntervalMs: Long = 30_000L,
+    /** Sign-in, on platforms that have it. */
+    private val accounts: AccountService? = null
 ) : ViewModel() {
 
     private val _routes = MutableStateFlow<List<Route>>(emptyList())
@@ -227,8 +236,35 @@ class GalwayBusViewModel(
     private fun launchSafely(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit): Job =
         viewModelScope.launch(coroutineFailureNet, block = block)
 
+    private val favouritesSync = accounts?.let { service ->
+        FavouritesSync(
+            accounts = service,
+            scope = viewModelScope,
+            local = { _favourites.value },
+            applyRemote = { stops ->
+                _favourites.value = stops
+                repository.saveFavouriteStops(stops)
+                refreshFavouriteDepartures()
+            }
+        )
+    }
+
+    val accountsSupported: Boolean = accounts != null
+
+    /** The signed-in account, or null when signed out. */
+    val account: StateFlow<Account?> = accounts?.account ?: MutableStateFlow(null)
+
+    /** True while signing in or out, or deleting the account. */
+    var accountBusy by mutableStateOf(false)
+        private set
+
+    /** What last went wrong with the account, until the next attempt. */
+    var accountError by mutableStateOf<AccountError?>(null)
+        private set
+
     init {
         _favourites.value = repository.getFavouriteStops()
+        favouritesSync?.let { sync -> launchSafely { sync.run() } }
         // Stops and routes come from the backend now; before they were read from a file bundled in
         // the app and could not fail, so this ran unguarded. An unhandled failure in a launch takes
         // the whole app down, so a backend hiccup must degrade to an empty list and a message.
@@ -247,8 +283,7 @@ class GalwayBusViewModel(
                         } else fav
                     }
                     if (updated != current) {
-                        _favourites.value = updated
-                        repository.saveFavouriteStops(updated)
+                        saveFavourites(updated)
                     }
                 }
 
@@ -388,6 +423,42 @@ class GalwayBusViewModel(
     fun isFavourite(stopRef: String): Boolean =
         _favourites.value.any { it.stopRef == stopRef }
 
+    /** Shows and stores [updated], and sends it to the account when signed in. */
+    private fun saveFavourites(updated: List<FavouriteStop>) {
+        _favourites.value = updated
+        repository.saveFavouriteStops(updated)
+        favouritesSync?.push(updated)
+    }
+
+    fun signIn() = accountAction(AccountError.SIGN_IN) { it.signIn() }
+
+    /** The stops stay on this device. */
+    fun signOut() = accountAction(AccountError.SIGN_OUT) {
+        it.signOut()
+        AccountResult.DONE
+    }
+
+    fun deleteAccount() = accountAction(AccountError.DELETE) { it.deleteAccount() }
+
+    private fun accountAction(error: AccountError, action: suspend (AccountService) -> AccountResult) {
+        val service = accounts ?: return
+        if (accountBusy) return
+        accountBusy = true
+        accountError = null
+        launchSafely {
+            try {
+                if (action(service) == AccountResult.FAILED) accountError = error
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                println("GalwayBus: account action failed — ${e::class.simpleName}: ${e.message}")
+                accountError = error
+            } finally {
+                accountBusy = false
+            }
+        }
+    }
+
     /** Adds or removes the given stop from favourites and persists the change. */
     fun toggleFavourite(stop: Stop) {
         val current = _favourites.value
@@ -396,8 +467,7 @@ class GalwayBusViewModel(
         } else {
             current + FavouriteStop(stopRef = stop.stop_ref, name = stop.long_name, stopId = stop.stop_id)
         }
-        _favourites.value = updated
-        repository.saveFavouriteStops(updated)
+        saveFavourites(updated)
         refreshFavouriteDepartures()
     }
 
@@ -406,8 +476,7 @@ class GalwayBusViewModel(
         val current = _favourites.value
         val updated = current.filterNot { it.stopRef == stopRef }
         if (updated.size != current.size) {
-            _favourites.value = updated
-            repository.saveFavouriteStops(updated)
+            saveFavourites(updated)
             refreshFavouriteDepartures()
         }
     }
@@ -417,8 +486,7 @@ class GalwayBusViewModel(
         val current = _favourites.value
         if (current.any { it.stopRef == favourite.stopRef }) return
         val updated = current.toMutableList().apply { add(index.coerceAtMost(size), favourite) }
-        _favourites.value = updated
-        repository.saveFavouriteStops(updated)
+        saveFavourites(updated)
         refreshFavouriteDepartures()
     }
 
@@ -429,8 +497,7 @@ class GalwayBusViewModel(
         val to = current.indexOfFirst { it.stopRef == targetRef }
         if (from < 0 || to < 0 || from == to) return
         val updated = current.toMutableList().apply { add(to, removeAt(from)) }
-        _favourites.value = updated
-        repository.saveFavouriteStops(updated)
+        saveFavourites(updated)
     }
 
     fun refreshFavouriteDepartures() {

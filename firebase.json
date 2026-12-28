@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "galwaybus-users",
+      "rules": "firestore.rules"
+    }
+  ]
+}

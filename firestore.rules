@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// Rules for the "galwaybus-users" database. Deploy with:
+//   firebase deploy --only firestore:galwaybus-users --project api-project-68012425471
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One document per signed-in user, holding their saved stops. Nobody else can see it, and
+    // anything not matched here is refused.
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.favourites is list
+        && request.resource.data.favourites.size() <= 500;
+    }
+  }
+}

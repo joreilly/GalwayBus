@@ -9,7 +9,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -61,6 +63,7 @@ import com.pushpal.jetlime.JetLimeColumn
 import com.pushpal.jetlime.JetLimeDefaults
 import com.pushpal.jetlime.JetLimeEventDefaults
 import com.pushpal.jetlime.JetLimeExtendedEvent
+import dev.johnoreilly.galwaybus.account.AccountService
 import dev.johnoreilly.galwaybus.location.NearbyStop
 import dev.johnoreilly.galwaybus.map.BusMapView
 import dev.johnoreilly.galwaybus.map.StopEta
@@ -155,9 +158,11 @@ fun App(
     /** Whether to show the bus being followed, having been opened from its notification. */
     openBusAlert: Boolean = false,
     onBusAlertOpened: () -> Unit = {},
+    /** Lets Settings offer sign-in, on platforms that have it, so saved stops follow the user. */
+    accounts: AccountService? = null,
 ) {
     val repository = remember { GalwayBusRepository() }
-    val viewModel = viewModel { GalwayBusViewModel(repository) }
+    val viewModel = viewModel { GalwayBusViewModel(repository, accounts = accounts) }
     LaunchedEffect(stopToOpen) {
         if (stopToOpen != null) {
             viewModel.openStop(stopToOpen)
@@ -2394,8 +2399,8 @@ private fun NotLiveChip(modifier: Modifier = Modifier) {
 }
 
 /**
- * Full-screen settings: theme (system/light/dark), UI language (system/English/Gaeilge),
- * and the app version. Replaces the old overflow menu + About dialog.
+ * Full-screen settings: account (where there is sign-in), theme (system/light/dark), UI language
+ * (system/English/Gaeilge), and the app version. Replaces the old overflow menu + About dialog.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2419,31 +2424,37 @@ private fun SettingsScreen(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
         }
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            SettingsSectionHeader(stringResource(Res.string.theme))
-            SettingsRadioRow(stringResource(Res.string.theme_system), viewModel.themeMode == ThemeMode.SYSTEM) {
-                viewModel.selectThemeMode(ThemeMode.SYSTEM)
-            }
-            SettingsRadioRow(stringResource(Res.string.theme_light), viewModel.themeMode == ThemeMode.LIGHT) {
-                viewModel.selectThemeMode(ThemeMode.LIGHT)
-            }
-            SettingsRadioRow(stringResource(Res.string.theme_dark), viewModel.themeMode == ThemeMode.DARK) {
-                viewModel.selectThemeMode(ThemeMode.DARK)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                if (viewModel.accountsSupported) {
+                    AccountSection(viewModel)
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                }
+
+                SettingsSectionHeader(stringResource(Res.string.theme))
+                SettingsRadioRow(stringResource(Res.string.theme_system), viewModel.themeMode == ThemeMode.SYSTEM) {
+                    viewModel.selectThemeMode(ThemeMode.SYSTEM)
+                }
+                SettingsRadioRow(stringResource(Res.string.theme_light), viewModel.themeMode == ThemeMode.LIGHT) {
+                    viewModel.selectThemeMode(ThemeMode.LIGHT)
+                }
+                SettingsRadioRow(stringResource(Res.string.theme_dark), viewModel.themeMode == ThemeMode.DARK) {
+                    viewModel.selectThemeMode(ThemeMode.DARK)
+                }
+
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+                SettingsSectionHeader(stringResource(Res.string.language))
+                // Match on the primary subtag so "ga-IE" still reads as Irish; null = follow device.
+                val currentLang = viewModel.appLanguage?.substringBefore('-')
+                val onPickLanguage: (String?) -> Unit = { tag ->
+                    viewModel.selectAppLanguage(tag)
+                    if (localeChangeRequiresRestart) showRestart = true
+                }
+                SettingsRadioRow(stringResource(Res.string.language_system), currentLang == null) { onPickLanguage(null) }
+                SettingsRadioRow(stringResource(Res.string.language_english), currentLang == "en") { onPickLanguage("en") }
+                SettingsRadioRow(stringResource(Res.string.language_irish), currentLang == "ga") { onPickLanguage("ga") }
             }
 
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-
-            SettingsSectionHeader(stringResource(Res.string.language))
-            // Match on the primary subtag so "ga-IE" still reads as Irish; null = follow device.
-            val currentLang = viewModel.appLanguage?.substringBefore('-')
-            val onPickLanguage: (String?) -> Unit = { tag ->
-                viewModel.selectAppLanguage(tag)
-                if (localeChangeRequiresRestart) showRestart = true
-            }
-            SettingsRadioRow(stringResource(Res.string.language_system), currentLang == null) { onPickLanguage(null) }
-            SettingsRadioRow(stringResource(Res.string.language_english), currentLang == "en") { onPickLanguage("en") }
-            SettingsRadioRow(stringResource(Res.string.language_irish), currentLang == "ga") { onPickLanguage("ga") }
-
-            Spacer(Modifier.weight(1f))
             Text(
                 stringResource(Res.string.version, platform.appVersion.substringBefore(" (")),
                 style = MaterialTheme.typography.bodySmall,
@@ -2452,6 +2463,76 @@ private fun SettingsScreen(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(16.dp)
             )
         }
+    }
+}
+
+/** Signing in is optional: it only makes saved stops follow the user to other devices. */
+@Composable
+private fun AccountSection(viewModel: GalwayBusViewModel) {
+    val account by viewModel.account.collectAsStateWithLifecycle()
+    val busy = viewModel.accountBusy
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    SettingsSectionHeader(stringResource(Res.string.account))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        val signedIn = account
+        if (signedIn == null) {
+            Text(stringResource(Res.string.account_why), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = viewModel::signIn, enabled = !busy) {
+                Text(stringResource(Res.string.sign_in_google))
+            }
+        } else {
+            signedIn.email?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            Text(
+                stringResource(Res.string.account_synced),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = viewModel::signOut, enabled = !busy) {
+                    Text(stringResource(Res.string.sign_out))
+                }
+                TextButton(
+                    onClick = { confirmDelete = true },
+                    enabled = !busy,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(stringResource(Res.string.delete_account))
+                }
+            }
+        }
+        viewModel.accountError?.let { error ->
+            Text(
+                stringResource(
+                    when (error) {
+                        AccountError.SIGN_IN -> Res.string.sign_in_failed
+                        AccountError.SIGN_OUT -> Res.string.sign_out_failed
+                        AccountError.DELETE -> Res.string.delete_account_failed
+                    }
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(Res.string.delete_account_title)) },
+            text = { Text(stringResource(Res.string.delete_account_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDelete = false; viewModel.deleteAccount() }) {
+                    Text(stringResource(Res.string.delete_account))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.cancel)) }
+            }
+        )
     }
 }
 

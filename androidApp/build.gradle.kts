@@ -6,7 +6,14 @@ plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.googleServices) apply false
     alias(libs.plugins.ksp)
+}
+
+// Google sign-in needs the Firebase config, which isn't committed. Without it (CI, forks) the app
+// still builds, and Settings doesn't offer an account.
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.googleServices.get().pluginId)
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -83,6 +90,15 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.androidx.lifecycle.viewmodelCompose)
     implementation(libs.androidx.lifecycle.runtimeCompose)
+
+    // Optional Google sign-in, to keep saved stops in step between devices
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.playServices)
+    implementation(libs.googleid)
+    implementation(libs.kotlinx.coroutinesPlayServices)
 
     implementation(libs.compose.uiToolingPreview)
     debugImplementation(libs.compose.uiTooling)

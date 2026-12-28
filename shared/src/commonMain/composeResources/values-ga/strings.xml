@@ -157,4 +157,18 @@
     <string name="restart_to_apply_title">Atosaigh le cur i bhfeidhm</string>
     <string name="restart_to_apply_body">Atosaigh an aip chun an teanga a athrú.</string>
     <string name="ok">Tugtha</string>
+
+    <!-- Account -->
+    <string name="account">Cuntas</string>
+    <string name="account_why">Sínigh isteach chun do stadanna sábháilte a choinneáil ar do ghléasanna go léir. Is féidir an aip a úsáid gan é.</string>
+    <string name="sign_in_google">Sínigh isteach le Google</string>
+    <string name="account_synced">Coinnítear do stadanna sábháilte sa chuntas seo.</string>
+    <string name="sign_out">Sínigh amach</string>
+    <string name="sign_in_failed">Níorbh fhéidir síniú isteach. Seiceáil do nasc agus bain triail eile as.</string>
+    <string name="sign_out_failed">Níorbh fhéidir síniú amach. Bain triail eile as.</string>
+    <string name="delete_account">Scrios an cuntas</string>
+    <string name="delete_account_title">Do chuntas a scriosadh?</string>
+    <string name="delete_account_body">Scriosfar do chuntas agus na stadanna atá sábháilte ann. Fanfaidh na stadanna ar an bhfón seo. Iarrfaidh Google ort a dheimhniú gur tusa atá ann.</string>
+    <string name="delete_account_failed">Níorbh fhéidir an cuntas a scriosadh. Seiceáil do nasc agus bain triail eile as.</string>
+    <string name="cancel">Cealaigh</string>
 </resources>
