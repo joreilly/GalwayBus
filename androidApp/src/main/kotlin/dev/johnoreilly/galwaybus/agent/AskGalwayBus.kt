@@ -478,10 +478,10 @@ private fun DeparturesCard(departures: List<DepartureItem>, outdated: Boolean) {
  */
 @Composable
 private fun DepartureTime(d: DepartureItem, emphasised: Boolean, outdated: Boolean) {
-    val live = d.minutesLate != null && !outdated
+    val live = d.live && !outdated
     val color = when {
         !live -> MaterialTheme.colorScheme.onSurfaceVariant // timetable only, or outdated
-        d.minutesLate!! > 0 -> MaterialTheme.colorScheme.error
+        (d.minutesLate ?: 0) > 0 -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.primary
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -503,8 +503,10 @@ private fun DepartureTime(d: DepartureItem, emphasised: Boolean, outdated: Boole
     }
 }
 
-private fun DepartureItem.lateness(): String? = when {
-    minutesLate == null -> "Timetabled"
+internal fun DepartureItem.lateness(): String? = when {
+    !live -> "Timetabled"
+    // Live, but NTA's figure said it was implausibly early, so there's no comparison to show.
+    minutesLate == null -> null
     minutesLate > 0 -> "$minutesLate min late"
     minutesLate < 0 -> "${-minutesLate} min early"
     else -> null

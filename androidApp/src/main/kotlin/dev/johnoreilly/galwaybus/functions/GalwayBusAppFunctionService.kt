@@ -24,6 +24,7 @@ import dev.johnoreilly.galwaybus.location.LocationResult
 import dev.johnoreilly.galwaybus.location.distanceMeters
 import dev.johnoreilly.galwaybus.model.DepartureTime
 import dev.johnoreilly.galwaybus.model.Stop
+import dev.johnoreilly.galwaybus.isLive
 import dev.johnoreilly.galwaybus.shownDelaySeconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -449,6 +450,11 @@ data class DepartureResponse(
      * when this is the timetabled time only, or the feed's figure can't be right.
      */
     val minutesLate: Int?,
+    /**
+     * Whether the bus is being tracked live. True with a null [minutesLate] when the feed's lateness
+     * figure can't be right but its time can still be used.
+     */
+    val live: Boolean,
 )
 
 /** A stop, and how to show it in the app. */
@@ -484,6 +490,7 @@ internal fun DepartureTime.toResponse(stop: Stop, now: Instant): DepartureRespon
         // Rounded like the app's own countdown, so the two agree.
         minutesAway = (((at.epochSecond - now.epochSecond) + 30) / 60).toInt().coerceAtLeast(0),
         minutesLate = shownDelaySeconds?.let { (it / 60.0).roundToInt() },
+        live = isLive,
     )
 }
 

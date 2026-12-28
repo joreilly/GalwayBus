@@ -225,6 +225,8 @@ data class DepartureItem(
     val departs: String,
     val minutesAway: Int,
     val minutesLate: Int?,
+    /** Tracked live; a null [minutesLate] then means its lateness figure was dropped as wrong. */
+    val live: Boolean = minutesLate != null,
 )
 
 /** One row of a stop card, read from a [dev.johnoreilly.galwaybus.functions.StopResponse]. */
@@ -304,6 +306,8 @@ internal fun Map<*, *>.toDeparture(): DepartureItem? = DepartureItem(
     departs = string("departs").orEmpty(),
     minutesAway = int("minutesAway") ?: return null,
     minutesLate = int("minutesLate"),
+    // Results from before the field existed: only a lateness figure said a bus was live.
+    live = this["live"] as? Boolean ?: (int("minutesLate") != null),
 )
 
 internal fun Map<*, *>.toStop(): StopItem? = StopItem(

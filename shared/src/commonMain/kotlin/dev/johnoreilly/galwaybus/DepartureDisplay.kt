@@ -51,7 +51,7 @@ internal fun departureWhen(departTimestamp: String?, now: Instant, zone: TimeZon
  * [DepartureTime.delaySeconds] only when NTA said something about this departure; null means the
  * time is just the schedule, and the list shouldn't present it as though a bus were being tracked.
  */
-internal val DepartureTime.isLive: Boolean get() = delaySeconds != null
+val DepartureTime.isLive: Boolean get() = delaySeconds != null
 
 /** Further ahead of the timetable than this, an "early" figure is taken as wrong. */
 private const val MAX_PLAUSIBLE_EARLY_SECONDS = 10 * 60
