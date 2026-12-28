@@ -159,7 +159,7 @@
     <string name="sign_out_failed">Couldn’t sign out. Try again.</string>
     <string name="delete_account">Delete account</string>
     <string name="delete_account_title">Delete your account?</string>
-    <string name="delete_account_body">This deletes your account and the stops saved to it. Stops on this phone stay. Google will ask you to confirm it’s you.</string>
+    <string name="delete_account_body">Choose your Google account on the next screen to finish deleting. Your account and the stops saved to it will be gone for good; stops on this phone stay.</string>
     <string name="delete_account_failed">Couldn’t delete the account. Check your connection and try again.</string>
     <string name="cancel">Cancel</string>
     <string name="cd_account_and_settings">Account and settings</string>
@@ -178,4 +178,5 @@
         <item quantity="one">Signed in · %1$d stop synced</item>
         <item quantity="other">Signed in · %1$d stops synced</item>
     </plurals>
+    <string name="continue_with_google">Continue with Google</string>
 </resources>

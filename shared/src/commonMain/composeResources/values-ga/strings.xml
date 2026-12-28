@@ -166,7 +166,7 @@
     <string name="sign_out_failed">Níorbh fhéidir síniú amach. Bain triail eile as.</string>
     <string name="delete_account">Scrios an cuntas</string>
     <string name="delete_account_title">Do chuntas a scriosadh?</string>
-    <string name="delete_account_body">Scriosfar do chuntas agus na stadanna atá sábháilte ann. Fanfaidh na stadanna ar an bhfón seo. Iarrfaidh Google ort a dheimhniú gur tusa atá ann.</string>
+    <string name="delete_account_body">Roghnaigh do chuntas Google ar an gcéad scáileán eile chun an scriosadh a chríochnú. Imeoidh do chuntas agus na stadanna atá sábháilte ann go deo; fanfaidh na stadanna ar an bhfón seo.</string>
     <string name="delete_account_failed">Níorbh fhéidir an cuntas a scriosadh. Seiceáil do nasc agus bain triail eile as.</string>
     <string name="cancel">Cealaigh</string>
     <string name="cd_account_and_settings">Cuntas agus socruithe</string>
@@ -191,4 +191,5 @@
         <item quantity="many">Sínithe isteach · %1$d stada sioncronaithe</item>
         <item quantity="other">Sínithe isteach · %1$d stad sioncronaithe</item>
     </plurals>
+    <string name="continue_with_google">Lean ar aghaidh le Google</string>
 </resources>

@@ -186,7 +186,7 @@ private fun ManageAccount(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
                     onClick = { confirming = false; viewModel.deleteAccount() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text(stringResource(Res.string.delete_account))
+                    Text(stringResource(Res.string.continue_with_google))
                 }
             },
             dismissButton = {
