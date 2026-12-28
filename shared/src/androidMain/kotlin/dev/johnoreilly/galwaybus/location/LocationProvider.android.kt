@@ -52,7 +52,8 @@ actual class LocationProvider {
         suspendCancellableCoroutine { cont ->
             val client = LocationServices.getFusedLocationProviderClient(context)
             val request = CurrentLocationRequest.Builder()
-                .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+                // Balanced is only good to about a block, and stops for each direction face each other
+                .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
                 .build()
             val cancellation = CancellationTokenSource()
             cont.invokeOnCancellation { cancellation.cancel() }
