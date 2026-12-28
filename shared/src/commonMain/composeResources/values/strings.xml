@@ -179,4 +179,14 @@
         <item quantity="other">Signed in · %1$d stops synced</item>
     </plurals>
     <string name="continue_with_google">Continue with Google</string>
+
+    <!-- Privacy -->
+    <string name="privacy">Privacy</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="share_crash_reports">Share crash reports</string>
+    <string name="share_usage">Share usage statistics</string>
+    <string name="diagnostics_title">Help improve Galway Bus?</string>
+    <string name="diagnostics_body">Share crash reports and which screens you use, through Google Firebase. Never your stops, exact location or account. You can change this in Settings.</string>
+    <string name="share">Share</string>
+    <string name="dont_share">Don’t share</string>
 </resources>

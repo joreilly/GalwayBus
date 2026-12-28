@@ -7,15 +7,18 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.googleServices) apply false
+    alias(libs.plugins.firebaseCrashlytics) apply false
     alias(libs.plugins.ksp)
 }
 
-// Google sign-in needs the Firebase config, which isn't committed. Without it (CI, forks) the app
-// still builds, and there is no account button.
+// Google sign-in, crash reports and usage statistics need the Firebase config, which isn't committed. Without it (CI, forks) the app
+// still builds, without any of them.
 val googleServicesFile = file("google-services.json")
 if (googleServicesFile.exists()) {
     checkSingleApiKey(googleServicesFile, "dev.johnoreilly.galwaybus")
     apply(plugin = libs.plugins.googleServices.get().pluginId)
+    // Uploads the R8 mapping with each release build, so crash reports are readable
+    apply(plugin = libs.plugins.firebaseCrashlytics.get().pluginId)
 }
 
 /**
@@ -115,6 +118,9 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    // Off until the user agrees (see Diagnostics)
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.playServices)
     implementation(libs.googleid)

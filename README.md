@@ -84,11 +84,12 @@ options:
     - Standard run: `./gradlew :desktopApp:run`
 - iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
 
-### Google sign-in (Android, optional)
+### Firebase (Android, optional)
 
-Signing in keeps saved stops in step between devices, using Firebase Auth and Firestore. It needs a
+Signing in keeps saved stops in step between devices, using Firebase Auth and Firestore. Crash reports and
+usage statistics (Crashlytics and Google Analytics) stay off unless the user agrees. All of it needs a
 `google-services.json` from your own Firebase project in `androidApp/`; without one the app builds
-and runs as normal, and there is no account button.
+and runs as normal, without any of them.
 
 The project needs the Google sign-in provider turned on, the SHA-1 of each signing key registered on the
 Android app, and a Firestore database named `galwaybus-users` using the rules in

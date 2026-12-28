@@ -58,3 +58,6 @@
 
 # AppFunctions: the system and the agent reach these by name, through KSP-generated code.
 -keep class dev.johnoreilly.galwaybus.functions.** { *; }
+
+# Line numbers in crash reports
+-keepattributes SourceFile,LineNumberTable

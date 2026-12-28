@@ -74,7 +74,9 @@ class GalwayBusViewModel(
     private val repository: GalwayBusRepository,
     private val autoRefreshIntervalMs: Long = 30_000L,
     /** Sign-in, on platforms that have it. */
-    private val accounts: AccountService? = null
+    private val accounts: AccountService? = null,
+    /** Crash reports and usage statistics, on platforms that have them. */
+    private val diagnostics: Diagnostics? = null
 ) : ViewModel() {
 
     private val _routes = MutableStateFlow<List<Route>>(emptyList())
@@ -232,12 +234,45 @@ class GalwayBusViewModel(
      */
     private val coroutineFailureNet = CoroutineExceptionHandler { context, throwable ->
         println("GalwayBus: unhandled failure in $context — ${throwable::class.simpleName}: ${throwable.message}")
+        diagnostics?.recordError(throwable)
         errorMessage = throwable.message ?: throwable::class.simpleName
     }
 
     /** [viewModelScope.launch] with the net attached. Use this rather than launching directly. */
     private fun launchSafely(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit): Job =
         viewModelScope.launch(coroutineFailureNet, block = block)
+
+    val diagnosticsSupported: Boolean = diagnostics != null
+
+    var shareCrashReports by mutableStateOf(readPref(SHARE_CRASHES_PREF_KEY) == "1")
+        private set
+
+    var shareUsage by mutableStateOf(readPref(SHARE_USAGE_PREF_KEY) == "1")
+        private set
+
+    /** Whether the user has yet to say if anything can be shared. */
+    var askAboutDiagnostics by mutableStateOf(
+        diagnostics != null && readPref(SHARE_CRASHES_PREF_KEY) == null && readPref(SHARE_USAGE_PREF_KEY) == null
+    )
+        private set
+
+    fun chooseCrashReports(enabled: Boolean) {
+        shareCrashReports = enabled
+        writePref(SHARE_CRASHES_PREF_KEY, if (enabled) "1" else "0")
+        askAboutDiagnostics = false
+        diagnostics?.setCrashReports(enabled)
+    }
+
+    fun chooseUsage(enabled: Boolean) {
+        shareUsage = enabled
+        writePref(SHARE_USAGE_PREF_KEY, if (enabled) "1" else "0")
+        askAboutDiagnostics = false
+        diagnostics?.setUsage(enabled)
+    }
+
+    fun screenShown(name: String) {
+        if (shareUsage) diagnostics?.screenShown(name)
+    }
 
     private val favouritesSync = accounts?.let { service ->
         FavouritesSync(
@@ -286,6 +321,8 @@ class GalwayBusViewModel(
 
     init {
         _favourites.value = repository.getFavouriteStops()
+        diagnostics?.setCrashReports(shareCrashReports)
+        diagnostics?.setUsage(shareUsage)
         favouritesSync?.let { sync ->
             launchSafely { sync.run() }
             launchSafely { followAccountPhoto() }
@@ -471,7 +508,12 @@ class GalwayBusViewModel(
     }
 
     fun signIn() = accountAction(AccountError.SIGN_IN) { service ->
-        service.signIn().also { if (it == AccountResult.DONE) justSignedIn = true }
+        service.signIn().also { 
+            if (it == AccountResult.DONE) {
+                justSignedIn = true
+                if (shareUsage) diagnostics?.signedIn()
+            }
+        }
     }
 
     /** The stops stay on this device. */

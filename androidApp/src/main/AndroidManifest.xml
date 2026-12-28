@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Google Analytics adds these for advertising, which the app doesn't do -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove"/>
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
 
     <application
@@ -24,6 +28,14 @@
         <meta-data
                 android:name="com.google.android.geo.API_KEY"
                 android:value="${MAPS_API_KEY}"/>
+        <!-- Crash reports and usage statistics stay off until the user agrees (see Diagnostics) -->
+        <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false"/>
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false"/>
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false"/>
+        <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false"/>
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false"/>
+        <!-- One activity shows every screen, so the app names them itself -->
+        <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false"/>
         <!-- Older Google Play services' Maps module uses the Apache HTTP client, which apps
              targeting API 28+ must opt into or the map crashes (NoClassDefFoundError:
              org/apache/http/ProtocolVersion) -->
