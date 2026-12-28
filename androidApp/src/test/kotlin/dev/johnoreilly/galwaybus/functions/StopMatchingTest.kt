@@ -68,11 +68,13 @@ class StopMatchingTest {
         assertEquals("11:02", live.departs) // Irish winter time is UTC
         assertEquals(3, live.minutesAway)
         assertEquals(-2, live.minutesLate)
+        assertTrue(live.live)
         assertEquals("524371", live.stopNumber)
 
         val timetabled = DepartureTime("Newcastle", "404", "2026-07-01T11:18:30Z").toResponse(eyreSquare, now)!!
         assertEquals("12:18", timetabled.departs) // summer time is UTC+1
         assertNull(timetabled.minutesLate)
+        assertFalse(timetabled.live)
     }
 
     @Test
@@ -82,6 +84,7 @@ class StopMatchingTest {
         val response = departure.toResponse(eyreSquare, now)!!
         assertEquals(3, response.minutesAway)
         assertNull(response.minutesLate)
+        assertTrue("Still tracked live, so not to be shown as timetabled", response.live)
     }
 
     @Test

@@ -55,6 +55,23 @@ class ChatMessageReducerTest {
         assertEquals(2, departures.size)
         assertEquals(DepartureItem("405", "Rahoon", "Eyre Square", "524371", "12:02", 12, 0), departures[0])
         assertEquals(null, departures[1].minutesLate)
+        assertEquals(false, departures[1].live)
+    }
+
+    @Test
+    fun `a live bus with its lateness figure dropped isn't called timetabled`() {
+        val response = mapOf(
+            "result" to arrayListOf(
+                mapOf("route" to "401", "destination" to "An Phairc Mhor", "stopName" to "Eyre Square", "stopNumber" to "524371",
+                    "departs" to "15:43", "minutesAway" to 3, "live" to true),
+                mapOf("route" to "404", "destination" to "Newcastle", "stopName" to "Eyre Square", "stopNumber" to "524371",
+                    "departs" to "16:10", "minutesAway" to 30, "live" to false),
+            )
+        )
+        val (early, timetabled) = start.withAgentEvent(AgentEvent.FunctionResponse(fn + "getDepartures", response)).reply().departures
+        assertEquals(true, early.live)
+        assertEquals(null, early.lateness())
+        assertEquals("Timetabled", timetabled.lateness())
     }
 
     @Test
