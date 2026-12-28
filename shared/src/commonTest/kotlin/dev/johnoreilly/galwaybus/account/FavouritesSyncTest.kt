@@ -162,4 +162,35 @@ class FavouritesSyncTest {
         runCurrent()
         assertEquals(listOf(a), device.stops)
     }
+
+    @Test
+    fun `synced only while the server is known to have the same stops`() = runTest {
+        val accounts = FakeAccounts().apply { server(a) }
+        val device = Device(this, accounts, listOf(a), uid = "u1")
+        runCurrent()
+        assertEquals(false, device.sync.synced.value)
+        accounts.account.value = user
+        runCurrent()
+        assertEquals(true, device.sync.synced.value)
+        accounts.gate = CompletableDeferred()
+        device.change(a, b)
+        runCurrent()
+        assertEquals(false, device.sync.synced.value)
+        accounts.gate!!.complete(Unit)
+        runCurrent()
+        assertEquals(true, device.sync.synced.value)
+        accounts.remote.value = RemoteFavourites(listOf(a, b), fromServer = false, hasPendingWrites = false)
+        runCurrent()
+        assertEquals(false, device.sync.synced.value)
+        accounts.signOut()
+        runCurrent()
+        assertEquals(false, device.sync.synced.value)
+    }
+
+    @Test
+    fun `the initial comes from the name then the email`() {
+        assertEquals("S", Account("u", "x@example.com", " siobhan").initial)
+        assertEquals("X", Account("u", "x@example.com").initial)
+        assertEquals("?", Account("u", null, "").initial)
+    }
 }

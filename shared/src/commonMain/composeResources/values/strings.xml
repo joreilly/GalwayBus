@@ -152,10 +152,8 @@
     <string name="ok">OK</string>
 
     <!-- Account -->
-    <string name="account">Account</string>
-    <string name="account_why">Sign in to keep your saved stops on all your devices. You can use the app without it.</string>
+    <string name="account_why">Sign in and your saved stops follow you to a new phone. You can use the app without it.</string>
     <string name="sign_in_google">Sign in with Google</string>
-    <string name="account_synced">Your saved stops are kept in this account.</string>
     <string name="sign_out">Sign out</string>
     <string name="sign_in_failed">Couldn’t sign in. Check your connection and try again.</string>
     <string name="sign_out_failed">Couldn’t sign out. Try again.</string>
@@ -164,4 +162,20 @@
     <string name="delete_account_body">This deletes your account and the stops saved to it. Stops on this phone stay. Google will ask you to confirm it’s you.</string>
     <string name="delete_account_failed">Couldn’t delete the account. Check your connection and try again.</string>
     <string name="cancel">Cancel</string>
+    <string name="cd_account_and_settings">Account and settings</string>
+    <string name="account_title">Keep your stops on all your devices</string>
+    <string name="manage_account">Manage account</string>
+    <string name="manage_account_body">Your account holds your name, email address and photo from Google, and your saved stops. Deleting it removes them all for good. The stops on this phone stay.</string>
+    <string name="used_before">Used Galway Bus before? Sign in to get your stops back.</string>
+    <string name="signed_in">Signed in</string>
+    <string name="waiting_to_sync">Waiting to sync</string>
+    <string name="account_offline">You’re offline. Connect and try again.</string>
+    <plurals name="stops_synced">
+        <item quantity="one">%1$d stop synced</item>
+        <item quantity="other">%1$d stops synced</item>
+    </plurals>
+    <plurals name="signed_in_synced">
+        <item quantity="one">Signed in · %1$d stop synced</item>
+        <item quantity="other">Signed in · %1$d stops synced</item>
+    </plurals>
 </resources>

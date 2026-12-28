@@ -5,9 +5,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /** The signed-in user. */
-data class Account(val uid: String, val email: String?)
+data class Account(
+    val uid: String,
+    val email: String?,
+    val name: String? = null,
+    val photoUrl: String? = null
+) {
+    /** Stands in for the photo. */
+    val initial: String
+        get() = (name?.trim()?.firstOrNull() ?: email?.firstOrNull())?.uppercase() ?: "?"
+}
 
-enum class AccountResult { DONE, CANCELLED, FAILED }
+enum class AccountResult { DONE, CANCELLED, OFFLINE, FAILED }
+
+/** What last went wrong with the account, for the message shown. */
+enum class AccountError { OFFLINE, SIGN_IN, SIGN_OUT, DELETE }
 
 /** The account's saved stops as last heard from the server, or from its on-device cache. */
 data class RemoteFavourites(
@@ -21,7 +33,7 @@ data class RemoteFavourites(
 
 /**
  * Optional sign-in, so saved stops follow the user between devices. Implemented per platform and
- * handed to [dev.johnoreilly.galwaybus.App]; Settings offers an account only where there is one.
+ * handed to [dev.johnoreilly.galwaybus.App]; an account is offered only where there is one.
  */
 interface AccountService {
     val account: StateFlow<Account?>

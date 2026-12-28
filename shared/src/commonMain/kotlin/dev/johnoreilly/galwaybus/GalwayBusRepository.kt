@@ -69,6 +69,9 @@ class GalwayBusRepository(
             .also { stopsCache = it }
     }
 
+    /** The contents of [url], which isn't the backend's: the signed-in user's photo. */
+    suspend fun download(url: String): ByteArray = httpClient.get(url).body()
+
     // ── Favourites ─────────────────────────────────────────────────────────────
 
     /** Currently persisted favourite stops (empty if none / unreadable). */

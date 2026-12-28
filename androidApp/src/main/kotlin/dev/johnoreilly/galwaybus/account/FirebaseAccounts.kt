@@ -12,6 +12,7 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.auth.AuthCredential
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -21,6 +22,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
 import dev.johnoreilly.galwaybus.model.FavouriteStop
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,6 +101,18 @@ class FirebaseAccounts private constructor(
             AccountResult.DONE
         } catch (_: GetCredentialCancellationException) {
             AccountResult.CANCELLED
+        } catch (e: FirebaseNetworkException) {
+            Log.w(TAG, "No connection", e)
+            AccountResult.OFFLINE
+        } catch (e: TimeoutCancellationException) {
+            // A CancellationException, so it would otherwise pass for the user leaving
+            Log.w(TAG, "Timed out", e)
+            AccountResult.OFFLINE
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Account action failed", e)
+            AccountResult.FAILED
         }
     }
 
@@ -135,7 +149,13 @@ class FirebaseAccounts private constructor(
         return FavouriteStop(stopRef, fields["name"] as? String ?: "", fields["stopId"] as? String ?: "")
     }
 
-    private fun FirebaseUser.toAccount() = Account(uid, email)
+    private fun FirebaseUser.toAccount() = Account(
+        uid = uid,
+        email = email,
+        name = displayName,
+        // Google's default is 96px, which is soft at the size the account sheet shows it
+        photoUrl = photoUrl?.toString()?.replace("=s96-c", "=s192-c")
+    )
 
     companion object {
         private const val TAG = "FirebaseAccounts"

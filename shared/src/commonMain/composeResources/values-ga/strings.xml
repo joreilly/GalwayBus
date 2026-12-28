@@ -159,10 +159,8 @@
     <string name="ok">Tugtha</string>
 
     <!-- Account -->
-    <string name="account">Cuntas</string>
-    <string name="account_why">Sínigh isteach chun do stadanna sábháilte a choinneáil ar do ghléasanna go léir. Is féidir an aip a úsáid gan é.</string>
+    <string name="account_why">Sínigh isteach agus leanfaidh do stadanna sábháilte thú go fón nua. Is féidir an aip a úsáid gan é.</string>
     <string name="sign_in_google">Sínigh isteach le Google</string>
-    <string name="account_synced">Coinnítear do stadanna sábháilte sa chuntas seo.</string>
     <string name="sign_out">Sínigh amach</string>
     <string name="sign_in_failed">Níorbh fhéidir síniú isteach. Seiceáil do nasc agus bain triail eile as.</string>
     <string name="sign_out_failed">Níorbh fhéidir síniú amach. Bain triail eile as.</string>
@@ -171,4 +169,26 @@
     <string name="delete_account_body">Scriosfar do chuntas agus na stadanna atá sábháilte ann. Fanfaidh na stadanna ar an bhfón seo. Iarrfaidh Google ort a dheimhniú gur tusa atá ann.</string>
     <string name="delete_account_failed">Níorbh fhéidir an cuntas a scriosadh. Seiceáil do nasc agus bain triail eile as.</string>
     <string name="cancel">Cealaigh</string>
+    <string name="cd_account_and_settings">Cuntas agus socruithe</string>
+    <string name="account_title">Coinnigh do stadanna ar do ghléasanna go léir</string>
+    <string name="manage_account">Bainistigh an cuntas</string>
+    <string name="manage_account_body">Tá d’ainm, do sheoladh ríomhphoist agus do ghrianghraf ó Google i do chuntas, chomh maith le do stadanna sábháilte. Má scriosann tú é, imeoidh siad go léir go deo. Fanfaidh na stadanna ar an bhfón seo.</string>
+    <string name="used_before">Ar úsáid tú an aip cheana? Sínigh isteach chun do stadanna a fháil ar ais.</string>
+    <string name="signed_in">Sínithe isteach</string>
+    <string name="waiting_to_sync">Ag fanacht le sioncronú</string>
+    <string name="account_offline">Tá tú as líne. Ceangail leis an idirlíon agus bain triail eile as.</string>
+    <plurals name="stops_synced">
+        <item quantity="one">%1$d stad sioncronaithe</item>
+        <item quantity="two">%1$d stada sioncronaithe</item>
+        <item quantity="few">%1$d stada sioncronaithe</item>
+        <item quantity="many">%1$d stada sioncronaithe</item>
+        <item quantity="other">%1$d stad sioncronaithe</item>
+    </plurals>
+    <plurals name="signed_in_synced">
+        <item quantity="one">Sínithe isteach · %1$d stad sioncronaithe</item>
+        <item quantity="two">Sínithe isteach · %1$d stada sioncronaithe</item>
+        <item quantity="few">Sínithe isteach · %1$d stada sioncronaithe</item>
+        <item quantity="many">Sínithe isteach · %1$d stada sioncronaithe</item>
+        <item quantity="other">Sínithe isteach · %1$d stad sioncronaithe</item>
+    </plurals>
 </resources>

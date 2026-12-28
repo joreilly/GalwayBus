@@ -88,7 +88,7 @@ options:
 
 Signing in keeps saved stops in step between devices, using Firebase Auth and Firestore. It needs a
 `google-services.json` from your own Firebase project in `androidApp/`; without one the app builds
-and runs as normal, and Settings doesn't offer an account.
+and runs as normal, and there is no account button.
 
 The project needs the Google sign-in provider turned on, the SHA-1 of each signing key registered on the
 Android app, and a Firestore database named `galwaybus-users` using the rules in

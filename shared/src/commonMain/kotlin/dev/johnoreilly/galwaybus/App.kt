@@ -63,7 +63,10 @@ import com.pushpal.jetlime.JetLimeColumn
 import com.pushpal.jetlime.JetLimeDefaults
 import com.pushpal.jetlime.JetLimeEventDefaults
 import com.pushpal.jetlime.JetLimeExtendedEvent
+import dev.johnoreilly.galwaybus.account.AccountButton
 import dev.johnoreilly.galwaybus.account.AccountService
+import dev.johnoreilly.galwaybus.account.AccountSheet
+import dev.johnoreilly.galwaybus.account.RestoreStopsPrompt
 import dev.johnoreilly.galwaybus.location.NearbyStop
 import dev.johnoreilly.galwaybus.map.BusMapView
 import dev.johnoreilly.galwaybus.map.StopEta
@@ -82,12 +85,15 @@ import dev.johnoreilly.galwaybus.scan.isStopScanSupported
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import galwaybus.shared.generated.resources.*
@@ -158,7 +164,7 @@ fun App(
     /** Whether to show the bus being followed, having been opened from its notification. */
     openBusAlert: Boolean = false,
     onBusAlertOpened: () -> Unit = {},
-    /** Lets Settings offer sign-in, on platforms that have it, so saved stops follow the user. */
+    /** Offers sign-in, on platforms that have it, so saved stops follow the user. */
     accounts: AccountService? = null,
 ) {
     val repository = remember { GalwayBusRepository() }
@@ -507,6 +513,26 @@ fun GalwayBusApp(
     val snackbarScope = rememberCoroutineScope()
     val undoLabel = stringResource(Res.string.undo)
     var bottomBarHeightPx by remember { mutableStateOf(0) }
+    var showAccount by remember { mutableStateOf(false) }
+
+    if (showAccount) {
+        AccountSheet(
+            viewModel = viewModel,
+            onOpenSettings = { showAccount = false; onOpenSettings() },
+            onDismiss = { showAccount = false }
+        )
+    }
+
+    LaunchedEffect(viewModel.justSignedIn) {
+        if (!viewModel.justSignedIn) return@LaunchedEffect
+        showAccount = false
+        // Merging the account's stops is usually quick enough to report together
+        val synced = withTimeoutOrNull(4.seconds) { viewModel.favouritesSynced.first { it } } != null
+        val count = viewModel.favourites.value.size
+        val message = if (synced && count > 0) getPluralString(Res.plurals.signed_in_synced, count, count) else getString(Res.string.signed_in)
+        snackbarScope.launch { snackbarHostState.showSnackbar(message) }
+        viewModel.signedInShown()
+    }
 
     // Ticker driving the relative "updated Xs ago" / departure countdown labels
     var nowMs by remember { mutableStateOf(nowEpochMilliseconds()) }
@@ -623,8 +649,12 @@ fun GalwayBusApp(
                             )
                         }
                         extraActions()
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.settings))
+                        if (viewModel.accountsSupported) {
+                            AccountButton(viewModel, onClick = { viewModel.clearAccountError(); showAccount = true })
+                        } else {
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.settings))
+                            }
                         }
                     },
                     colors = galwayAppBarColors()
@@ -1667,6 +1697,7 @@ private fun FavouritesPanel(
                 )
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = onBrowseRoutes) { Text(stringResource(Res.string.browse_routes)) }
+                RestoreStopsPrompt(viewModel)
             }
             else -> PullToRefreshBox(
                 isRefreshing = viewModel.isLoadingFavourites,
@@ -2399,8 +2430,8 @@ private fun NotLiveChip(modifier: Modifier = Modifier) {
 }
 
 /**
- * Full-screen settings: account (where there is sign-in), theme (system/light/dark), UI language
- * (system/English/Gaeilge), and the app version. Replaces the old overflow menu + About dialog.
+ * Full-screen settings: theme (system/light/dark), UI language (system/English/Gaeilge),
+ * and the app version. Replaces the old overflow menu + About dialog.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -2425,11 +2456,6 @@ private fun SettingsScreen(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                if (viewModel.accountsSupported) {
-                    AccountSection(viewModel)
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                }
-
                 SettingsSectionHeader(stringResource(Res.string.theme))
                 SettingsRadioRow(stringResource(Res.string.theme_system), viewModel.themeMode == ThemeMode.SYSTEM) {
                     viewModel.selectThemeMode(ThemeMode.SYSTEM)
@@ -2463,76 +2489,6 @@ private fun SettingsScreen(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(16.dp)
             )
         }
-    }
-}
-
-/** Signing in is optional: it only makes saved stops follow the user to other devices. */
-@Composable
-private fun AccountSection(viewModel: GalwayBusViewModel) {
-    val account by viewModel.account.collectAsStateWithLifecycle()
-    val busy = viewModel.accountBusy
-    var confirmDelete by remember { mutableStateOf(false) }
-
-    SettingsSectionHeader(stringResource(Res.string.account))
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        val signedIn = account
-        if (signedIn == null) {
-            Text(stringResource(Res.string.account_why), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = viewModel::signIn, enabled = !busy) {
-                Text(stringResource(Res.string.sign_in_google))
-            }
-        } else {
-            signedIn.email?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-            Text(
-                stringResource(Res.string.account_synced),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = viewModel::signOut, enabled = !busy) {
-                    Text(stringResource(Res.string.sign_out))
-                }
-                TextButton(
-                    onClick = { confirmDelete = true },
-                    enabled = !busy,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) {
-                    Text(stringResource(Res.string.delete_account))
-                }
-            }
-        }
-        viewModel.accountError?.let { error ->
-            Text(
-                stringResource(
-                    when (error) {
-                        AccountError.SIGN_IN -> Res.string.sign_in_failed
-                        AccountError.SIGN_OUT -> Res.string.sign_out_failed
-                        AccountError.DELETE -> Res.string.delete_account_failed
-                    }
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-    }
-
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(Res.string.delete_account_title)) },
-            text = { Text(stringResource(Res.string.delete_account_body)) },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; viewModel.deleteAccount() }) {
-                    Text(stringResource(Res.string.delete_account))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.cancel)) }
-            }
-        )
     }
 }
 

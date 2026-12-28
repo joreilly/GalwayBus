@@ -11,7 +11,7 @@ plugins {
 }
 
 // Google sign-in needs the Firebase config, which isn't committed. Without it (CI, forks) the app
-// still builds, and Settings doesn't offer an account.
+// still builds, and there is no account button.
 val googleServicesFile = file("google-services.json")
 if (googleServicesFile.exists()) {
     checkSingleApiKey(googleServicesFile, "dev.johnoreilly.galwaybus")

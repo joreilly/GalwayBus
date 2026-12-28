@@ -8,6 +8,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -44,10 +46,16 @@ internal class FavouritesSync(
 
     private var session: Session? = null
 
+    private val _synced = MutableStateFlow(false)
+
+    /** Whether the server is known to have the same stops as this device. */
+    val synced: StateFlow<Boolean> = _synced.asStateFlow()
+
     /** Follows the account until cancelled. */
     suspend fun run() {
         accounts.account.map { it?.uid }.distinctUntilChanged().collectLatest { uid ->
             session = null
+            _synced.value = false
             if (uid == null) {
                 // Stops can change while signed out, so signing in again has to merge afresh.
                 writeSyncedUid("")
@@ -71,6 +79,7 @@ internal class FavouritesSync(
 
     private suspend fun follow(session: Session) {
         combine(accounts.favourites(session.uid), session.writes, ::Pair).collect { (remote, writes) ->
+            _synced.value = remote.fromServer && !remote.hasPendingWrites && writes == 0
             // Until our own changes are confirmed, what we hear may be from before them, and
             // applying it would undo what the user just did.
             if (writes > 0 || remote.hasPendingWrites) return@collect

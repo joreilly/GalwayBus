@@ -3,9 +3,11 @@ package dev.johnoreilly.galwaybus
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.johnoreilly.galwaybus.account.Account
+import dev.johnoreilly.galwaybus.account.AccountError
 import dev.johnoreilly.galwaybus.account.AccountResult
 import dev.johnoreilly.galwaybus.account.AccountService
 import dev.johnoreilly.galwaybus.account.FavouritesSync
@@ -15,6 +17,7 @@ import dev.johnoreilly.galwaybus.location.NearbyStop
 import dev.johnoreilly.galwaybus.location.UserLocation
 import dev.johnoreilly.galwaybus.location.nearestTo
 import dev.johnoreilly.galwaybus.map.MapPoint
+import dev.johnoreilly.galwaybus.map.toImageBitmap
 import dev.johnoreilly.galwaybus.map.toMapPoints
 import dev.johnoreilly.galwaybus.model.BusLocation
 import dev.johnoreilly.galwaybus.model.DepartureTime
@@ -30,14 +33,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-
-/** Which account action failed, for the message in Settings. */
-enum class AccountError { SIGN_IN, SIGN_OUT, DELETE }
 
 /** State of the "stops near me" screen. */
 sealed interface NearbyState {
@@ -254,6 +257,25 @@ class GalwayBusViewModel(
     /** The signed-in account, or null when signed out. */
     val account: StateFlow<Account?> = accounts?.account ?: MutableStateFlow(null)
 
+    /** Whether the account is known to have the stops shown. */
+    val favouritesSynced: StateFlow<Boolean> = favouritesSync?.synced ?: MutableStateFlow(false)
+
+    /** The signed-in user's photo, once loaded. */
+    var accountPhoto by mutableStateOf<ImageBitmap?>(null)
+        private set
+
+    /** Set when the user has just signed in, until the app has said so. */
+    var justSignedIn by mutableStateOf(false)
+        private set
+
+    fun signedInShown() {
+        justSignedIn = false
+    }
+
+    fun clearAccountError() {
+        accountError = null
+    }
+
     /** True while signing in or out, or deleting the account. */
     var accountBusy by mutableStateOf(false)
         private set
@@ -264,7 +286,10 @@ class GalwayBusViewModel(
 
     init {
         _favourites.value = repository.getFavouriteStops()
-        favouritesSync?.let { sync -> launchSafely { sync.run() } }
+        favouritesSync?.let { sync ->
+            launchSafely { sync.run() }
+            launchSafely { followAccountPhoto() }
+        }
         // Stops and routes come from the backend now; before they were read from a file bundled in
         // the app and could not fail, so this ran unguarded. An unhandled failure in a launch takes
         // the whole app down, so a backend hiccup must degrade to an empty list and a message.
@@ -430,7 +455,24 @@ class GalwayBusViewModel(
         favouritesSync?.push(updated)
     }
 
-    fun signIn() = accountAction(AccountError.SIGN_IN) { it.signIn() }
+    private suspend fun followAccountPhoto() {
+        account.map { it?.photoUrl }.distinctUntilChanged().collectLatest { url ->
+            accountPhoto = null
+            if (url == null) return@collectLatest
+            try {
+                accountPhoto = repository.download(url).toImageBitmap()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Their initial is shown instead
+                println("GalwayBus: couldn't load the account photo — ${e::class.simpleName}: ${e.message}")
+            }
+        }
+    }
+
+    fun signIn() = accountAction(AccountError.SIGN_IN) { service ->
+        service.signIn().also { if (it == AccountResult.DONE) justSignedIn = true }
+    }
 
     /** The stops stay on this device. */
     fun signOut() = accountAction(AccountError.SIGN_OUT) {
@@ -447,7 +489,11 @@ class GalwayBusViewModel(
         accountError = null
         launchSafely {
             try {
-                if (action(service) == AccountResult.FAILED) accountError = error
+                accountError = when (action(service)) {
+                    AccountResult.FAILED -> error
+                    AccountResult.OFFLINE -> AccountError.OFFLINE
+                    AccountResult.DONE, AccountResult.CANCELLED -> null
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
