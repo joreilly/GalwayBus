@@ -12,8 +12,28 @@ plugins {
 
 // Google sign-in needs the Firebase config, which isn't committed. Without it (CI, forks) the app
 // still builds, and Settings doesn't offer an account.
-if (file("google-services.json").exists()) {
+val googleServicesFile = file("google-services.json")
+if (googleServicesFile.exists()) {
+    checkSingleApiKey(googleServicesFile, "dev.johnoreilly.galwaybus")
     apply(plugin = libs.plugins.googleServices.get().pluginId)
+}
+
+/**
+ * Firebase can list several API keys for an app and the build silently uses the first. For this
+ * project that is one from 2014 that only allows the old app, so sign-in fails, and only once a
+ * Google account has been picked. Each fresh download brings it back.
+ */
+fun checkSingleApiKey(config: File, packageName: String) {
+    val clients = (groovy.json.JsonSlurper().parse(config) as Map<*, *>)["client"] as List<*>
+    val client = clients.map { it as Map<*, *> }.firstOrNull {
+        val info = (it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>
+        info["package_name"] == packageName
+    } ?: return // the plugin reports this itself
+    val keys = (client["api_key"] as List<*>).size
+    check(keys == 1) {
+        "$config lists $keys API keys for $packageName. Keep only the one whose restrictions in " +
+            "Google Cloud (APIs & Services > Credentials) allow this app."
+    }
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
