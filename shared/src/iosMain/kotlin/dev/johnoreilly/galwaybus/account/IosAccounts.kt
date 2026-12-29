@@ -22,7 +22,7 @@ interface AccountBridge {
     /** Calls [onChange] whenever someone signs in or out, for as long as the app runs. */
     fun observeAccount(onChange: (Account?) -> Unit)
 
-    fun signIn(onResult: (AccountResult) -> Unit)
+    fun signIn(provider: SignInProvider, onResult: (AccountResult) -> Unit)
 
     /** Returns what went wrong, or null. */
     fun signOut(): String?
@@ -49,8 +49,10 @@ internal class IosAccounts(private val bridge: AccountBridge) : AccountService {
         bridge.observeAccount { _account.value = it }
     }
 
-    override suspend fun signIn(): AccountResult = suspendCancellableCoroutine { continuation ->
-        bridge.signIn { continuation.resumeIfActive(it) }
+    override val providers = listOf(SignInProvider.GOOGLE, SignInProvider.APPLE)
+
+    override suspend fun signIn(provider: SignInProvider): AccountResult = suspendCancellableCoroutine { continuation ->
+        bridge.signIn(provider) { continuation.resumeIfActive(it) }
     }
 
     override suspend fun signOut() {

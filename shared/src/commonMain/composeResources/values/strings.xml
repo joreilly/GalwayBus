@@ -179,6 +179,12 @@
         <item quantity="other">Signed in · %1$d stops synced</item>
     </plurals>
     <string name="continue_with_google">Continue with Google</string>
+    <string name="sign_in_apple">Sign in with Apple</string>
+    <string name="continue_with_apple">Continue with Apple</string>
+    <string name="sign_in_choice">Use Android too? Choose Google to see the same stops there.</string>
+    <string name="manage_account_body_apple">Your account holds the name and email address Apple shared, and your saved stops. Deleting it removes them all for good. The stops on this phone stay.</string>
+    <string name="delete_account_body_apple">Confirm with Apple on the next screen to finish deleting. Your account and the stops saved to it will be gone for good; stops on this phone stay.</string>
+    <string name="account_other_provider">You already have an account with that email address. Sign in the way you did before.</string>
 
     <!-- Privacy -->
     <string name="privacy">Privacy</string>

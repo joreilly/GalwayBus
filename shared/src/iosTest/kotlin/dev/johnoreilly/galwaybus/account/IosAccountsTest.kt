@@ -18,12 +18,13 @@ private class FakeBridge : AccountBridge {
     var onFavourites: (RemoteFavourites) -> Unit = {}
     var onFavouritesError: (String) -> Unit = {}
     var onSaved: (String?) -> Unit = {}
+    var provider: SignInProvider? = null
     var signOutError: String? = null
     var stopped = false
 
     override fun currentAccount(): Account? = null
     override fun observeAccount(onChange: (Account?) -> Unit) { onAccount = onChange }
-    override fun signIn(onResult: (AccountResult) -> Unit) { this.onResult = onResult }
+    override fun signIn(provider: SignInProvider, onResult: (AccountResult) -> Unit) { this.provider = provider; this.onResult = onResult }
     override fun signOut(): String? = signOutError
     override fun deleteAccount(onResult: (AccountResult) -> Unit) { this.onResult = onResult }
     override fun observeFavourites(
@@ -64,8 +65,9 @@ class IosAccountsTest {
 
     @Test
     fun aResultAfterCancellingIsIgnored() = runTest {
-        val job = launch { accounts.signIn() }
+        val job = launch { accounts.signIn(SignInProvider.APPLE) }
         runCurrent()
+        assertEquals(SignInProvider.APPLE, bridge.provider)
         job.cancel()
         bridge.onResult(AccountResult.DONE)
     }

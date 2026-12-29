@@ -1,3 +1,4 @@
+import AuthenticationServices
 import FirebaseAuth
 import FirebaseCore
 import FirebaseFirestore
@@ -5,7 +6,7 @@ import GoogleSignIn
 import Shared
 import UIKit
 
-/// Google sign-in with Firebase Auth, and saved stops in Firestore, as in the Android app's
+/// Google and Apple sign-in with Firebase Auth, and saved stops in Firestore, as in the Android app's
 /// FirebaseAccounts: one document per user, which firestore.rules lets only that user read or write.
 final class FirebaseAccounts: AccountBridge {
     /// Nil when the app was built without GoogleService-Info.plist, and so has no Firebase project
@@ -31,6 +32,9 @@ final class FirebaseAccounts: AccountBridge {
     // Not the default database, which this Google Cloud project has had in the US since App Engine days.
     private let users = Firestore.firestore(database: "galwaybus-users").collection("users")
 
+    private var onAccountChange: (Account?) -> Void = { _ in }
+    private var appleSignIn: AppleSignIn?
+
     private init() {}
 
     private static func canReturn(from clientID: String) -> Bool {
@@ -44,14 +48,17 @@ final class FirebaseAccounts: AccountBridge {
     }
 
     func observeAccount(onChange: @escaping (Account?) -> Void) {
+        onAccountChange = onChange
         _ = auth.addStateDidChangeListener { [weak self] _, user in
             onChange(user.flatMap { self?.account($0) })
         }
     }
 
-    func signIn(onResult: @escaping (AccountResult) -> Void) {
-        withGoogleCredential(onResult) { credential in
+    func signIn(provider: SignInProvider, onResult: @escaping (AccountResult) -> Void) {
+        withCredential(from: provider, onResult) { credential, _ in
             self.auth.signIn(with: credential) { _, error in
+                // Apple gives the name only once, and it can be saved after the state listener has run
+                if error == nil { self.onAccountChange(self.currentAccount()) }
                 onResult(self.result(error))
             }
         }
@@ -72,14 +79,16 @@ final class FirebaseAccounts: AccountBridge {
         guard let user = auth.currentUser else { return onResult(.failed) }
         // Firebase only deletes a user who signed in recently, so confirm who it is before touching
         // anything: otherwise the stops could be gone and the account still there.
-        withGoogleCredential(onResult) { credential in
+        withCredential(from: provider(of: user), onResult) { credential, appleCode in
             user.reauthenticate(with: credential) { _, error in
                 if let error { return onResult(self.result(error)) }
                 self.deleteStops(of: user) { result in
                     guard result == .done else { return onResult(result) }
-                    user.delete { error in
-                        if error == nil { GIDSignIn.sharedInstance.signOut() }
-                        onResult(self.result(error))
+                    self.revokeApple(appleCode) {
+                        user.delete { error in
+                            if error == nil { GIDSignIn.sharedInstance.signOut() }
+                            onResult(self.result(error))
+                        }
                     }
                 }
             }
@@ -98,7 +107,46 @@ final class FirebaseAccounts: AccountBridge {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.deleteTimeout) { finish(.offline) }
     }
 
-    /// Asks which Google account to use, then passes it to `action`; `onResult` hears only of failure.
+    /// Apple requires this when an account is deleted: it takes the app off the user's list of apps
+    /// that use their Apple Account. The user asked for the account to go, so it does so regardless.
+    private func revokeApple(_ code: String?, then: @escaping () -> Void) {
+        guard let code else { return then() }
+        auth.revokeToken(withAuthorizationCode: code) { error in
+            if let error = error as NSError? {
+                print("GalwayBus: couldn't revoke Apple's token: \(error.domain) \(error.code)")
+            }
+            then()
+        }
+    }
+
+    private func provider(of user: User) -> SignInProvider {
+        // Someone who has used both has to confirm with Apple, to have its token revoked
+        user.providerData.contains { $0.providerID == "apple.com" } ? .apple : .google
+    }
+
+    /// Asks the user who they are, then passes that to `action`, along with Apple's authorization
+    /// code if there is one; `onResult` hears only of failure.
+    private func withCredential(
+        from provider: SignInProvider,
+        _ onResult: @escaping (AccountResult) -> Void,
+        action: @escaping (AuthCredential, String?) -> Void
+    ) {
+        if provider == .apple {
+            guard let window = Self.topViewController()?.view.window else { return onResult(.failed) }
+            let request = AppleSignIn(window: window) { [weak self] outcome in
+                self?.appleSignIn = nil
+                switch outcome {
+                case .success(let apple): action(apple.credential, apple.code)
+                case .failure(let error): onResult(self?.result(error) ?? .failed)
+                }
+            }
+            appleSignIn = request // the system doesn't keep it
+            request.start()
+        } else {
+            withGoogleCredential(onResult) { action($0, nil) }
+        }
+    }
+
     private func withGoogleCredential(
         _ onResult: @escaping (AccountResult) -> Void,
         action: @escaping (AuthCredential) -> Void
@@ -125,6 +173,12 @@ final class FirebaseAccounts: AccountBridge {
         guard let error = error as NSError? else { return .done }
         if error.domain == kGIDSignInErrorDomain, error.code == GIDSignInError.canceled.rawValue {
             return .cancelled
+        }
+        if error.domain == ASAuthorizationError.errorDomain, error.code == ASAuthorizationError.canceled.rawValue {
+            return .cancelled
+        }
+        if error.domain == AuthErrorDomain, error.code == AuthErrorCode.accountExistsWithDifferentCredential.rawValue {
+            return .otherProvider
         }
         print("GalwayBus: account action failed: \(error.domain) \(error.code)")
         let offline = error.domain == NSURLErrorDomain
@@ -176,7 +230,8 @@ final class FirebaseAccounts: AccountBridge {
             email: user.email,
             name: user.displayName,
             // Google's default is 96px, which is soft at the size the account sheet shows it
-            photoUrl: user.photoURL?.absoluteString.replacingOccurrences(of: "=s96-c", with: "=s192-c")
+            photoUrl: user.photoURL?.absoluteString.replacingOccurrences(of: "=s96-c", with: "=s192-c"),
+            provider: provider(of: user)
         )
     }
 }

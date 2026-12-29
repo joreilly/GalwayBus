@@ -97,7 +97,8 @@ normal, without any of this:
 
 The project needs the Google sign-in provider turned on, the SHA-1 of each signing key registered on the
 Android app, and a Firestore database named `galwaybus-users` using the rules in
-[firestore.rules](./firestore.rules).
+[firestore.rules](./firestore.rules). iOS offers Sign in with Apple too, which needs the Apple provider turned on, with
+a key for it from your Apple Developer account so that deleting an account can revoke Apple's token.
 
 ### Running tests
 

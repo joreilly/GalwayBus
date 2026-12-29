@@ -31,7 +31,7 @@ class FavouritesSyncTest {
         var gate: CompletableDeferred<Unit>? = null
 
         fun server(vararg stops: FavouriteStop) { remote.value = RemoteFavourites(stops.toList(), true, false) }
-        override suspend fun signIn() = AccountResult.DONE
+        override suspend fun signIn(provider: SignInProvider) = AccountResult.DONE
         override suspend fun signOut() { account.value = null }
         override suspend fun deleteAccount() = AccountResult.DONE
         override fun favourites(uid: String): Flow<RemoteFavourites> =
