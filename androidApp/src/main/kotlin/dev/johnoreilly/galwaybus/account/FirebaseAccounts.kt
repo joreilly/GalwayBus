@@ -57,7 +57,9 @@ class FirebaseAccounts private constructor(
         auth.addAuthStateListener { _account.value = it.currentUser?.toAccount() }
     }
 
-    override suspend fun signIn(): AccountResult = withGoogleCredential { auth.signInWithCredential(it).await() }
+    /** Always with Google, the only way offered here. */
+    override suspend fun signIn(provider: SignInProvider): AccountResult =
+        withGoogleCredential { auth.signInWithCredential(it).await() }
 
     override suspend fun signOut() {
         auth.signOut()

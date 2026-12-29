@@ -4,22 +4,31 @@ import dev.johnoreilly.galwaybus.model.FavouriteStop
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
+/** Whose account the user signs in with. */
+enum class SignInProvider { GOOGLE, APPLE }
+
 /** The signed-in user. */
 data class Account(
     val uid: String,
     val email: String?,
     val name: String? = null,
-    val photoUrl: String? = null
+    val photoUrl: String? = null,
+    /** Who has to confirm it is them before the account is deleted. */
+    val provider: SignInProvider = SignInProvider.GOOGLE
 ) {
     /** Stands in for the photo. */
     val initial: String
         get() = (name?.trim()?.firstOrNull() ?: email?.firstOrNull())?.uppercase() ?: "?"
 }
 
-enum class AccountResult { DONE, CANCELLED, OFFLINE, FAILED }
+enum class AccountResult {
+    DONE, CANCELLED, OFFLINE, FAILED,
+    /** The email address already belongs to an account made with the other provider. */
+    OTHER_PROVIDER
+}
 
 /** What last went wrong with the account, for the message shown. */
-enum class AccountError { OFFLINE, SIGN_IN, SIGN_OUT, DELETE }
+enum class AccountError { OFFLINE, SIGN_IN, SIGN_OUT, DELETE, OTHER_PROVIDER }
 
 /** The account's saved stops as last heard from the server, or from its on-device cache. */
 data class RemoteFavourites(
@@ -38,7 +47,10 @@ data class RemoteFavourites(
 interface AccountService {
     val account: StateFlow<Account?>
 
-    suspend fun signIn(): AccountResult
+    /** The ways to sign in on this platform, in the order to offer them. */
+    val providers: List<SignInProvider> get() = listOf(SignInProvider.GOOGLE)
+
+    suspend fun signIn(provider: SignInProvider): AccountResult
 
     suspend fun signOut()
 

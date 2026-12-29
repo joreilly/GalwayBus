@@ -192,6 +192,12 @@
         <item quantity="other">Sínithe isteach · %1$d stad sioncronaithe</item>
     </plurals>
     <string name="continue_with_google">Lean ar aghaidh le Google</string>
+    <string name="sign_in_apple">Sínigh isteach le Apple</string>
+    <string name="continue_with_apple">Lean ar aghaidh le Apple</string>
+    <string name="sign_in_choice">An úsáideann tú Android freisin? Roghnaigh Google chun na stadanna céanna a fheiceáil ansin.</string>
+    <string name="manage_account_body_apple">Tá an t-ainm agus an seoladh ríomhphoist a roinn Apple i do chuntas, chomh maith le do stadanna sábháilte. Má scriosann tú é, imeoidh siad go léir go deo. Fanfaidh na stadanna ar an bhfón seo.</string>
+    <string name="delete_account_body_apple">Deimhnigh le Apple ar an gcéad scáileán eile chun an scriosadh a chríochnú. Imeoidh do chuntas agus na stadanna atá sábháilte ann go deo; fanfaidh na stadanna ar an bhfón seo.</string>
+    <string name="account_other_provider">Tá cuntas agat cheana leis an seoladh ríomhphoist sin. Sínigh isteach mar a rinne tú cheana.</string>
 
     <!-- Privacy -->
     <string name="privacy">Príobháideachas</string>

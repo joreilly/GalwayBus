@@ -11,6 +11,7 @@ import dev.johnoreilly.galwaybus.account.AccountError
 import dev.johnoreilly.galwaybus.account.AccountResult
 import dev.johnoreilly.galwaybus.account.AccountService
 import dev.johnoreilly.galwaybus.account.FavouritesSync
+import dev.johnoreilly.galwaybus.account.SignInProvider
 import dev.johnoreilly.galwaybus.location.LocationProvider
 import dev.johnoreilly.galwaybus.location.LocationResult
 import dev.johnoreilly.galwaybus.location.NearbyStop
@@ -277,6 +278,8 @@ class GalwayBusViewModel(
 
     val accountsSupported: Boolean = accounts != null
 
+    val signInProviders: List<SignInProvider> = accounts?.providers.orEmpty()
+
     /** The signed-in account, or null when signed out. */
     val account: StateFlow<Account?> = accounts?.account ?: MutableStateFlow(null)
 
@@ -494,8 +497,8 @@ class GalwayBusViewModel(
         }
     }
 
-    fun signIn() = accountAction(AccountError.SIGN_IN) { service ->
-        service.signIn().also { 
+    fun signIn(provider: SignInProvider) = accountAction(AccountError.SIGN_IN) { service ->
+        service.signIn(provider).also {
             if (it == AccountResult.DONE) {
                 justSignedIn = true
                 if (shareUsage) diagnostics?.signedIn()
@@ -521,6 +524,7 @@ class GalwayBusViewModel(
                 accountError = when (action(service)) {
                     AccountResult.FAILED -> error
                     AccountResult.OFFLINE -> AccountError.OFFLINE
+                    AccountResult.OTHER_PROVIDER -> AccountError.OTHER_PROVIDER
                     AccountResult.DONE, AccountResult.CANCELLED -> null
                 }
             } catch (e: CancellationException) {

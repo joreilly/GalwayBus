@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -82,7 +83,7 @@ internal fun AccountSheet(viewModel: GalwayBusViewModel, onOpenSettings: () -> U
                     SignedOut(viewModel)
                 }
                 managing -> {
-                    ManageAccount(viewModel, onBack = { managing = false })
+                    ManageAccount(viewModel, signedIn.provider, onBack = { managing = false })
                     return@Column
                 }
                 else -> SignedIn(viewModel, signedIn)
@@ -113,7 +114,7 @@ private fun SignedOut(viewModel: GalwayBusViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(16.dp))
-        GoogleSignInButton(busy = viewModel.accountBusy, onClick = viewModel::signIn)
+        SignInButtons(viewModel)
         AccountErrorText(viewModel)
     }
 }
@@ -156,7 +157,8 @@ private fun SignedIn(viewModel: GalwayBusViewModel, account: Account) {
 
 /** Deleting is kept a step away from signing out, with room to say what goes and what stays. */
 @Composable
-private fun ManageAccount(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
+private fun ManageAccount(viewModel: GalwayBusViewModel, provider: SignInProvider, onBack: () -> Unit) {
+    val google = provider == SignInProvider.GOOGLE
     var confirming by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
         IconButton(onClick = onBack) {
@@ -165,7 +167,10 @@ private fun ManageAccount(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
         Text(stringResource(Res.string.manage_account), style = MaterialTheme.typography.titleMedium)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
-        Text(stringResource(Res.string.manage_account_body), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(if (google) Res.string.manage_account_body else Res.string.manage_account_body_apple),
+            style = MaterialTheme.typography.bodyMedium
+        )
         Spacer(Modifier.height(16.dp))
         OutlinedButton(
             onClick = { confirming = true },
@@ -180,13 +185,15 @@ private fun ManageAccount(viewModel: GalwayBusViewModel, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text(stringResource(Res.string.delete_account_title)) },
-            text = { Text(stringResource(Res.string.delete_account_body)) },
+            text = {
+                Text(stringResource(if (google) Res.string.delete_account_body else Res.string.delete_account_body_apple))
+            },
             confirmButton = {
                 TextButton(
                     onClick = { confirming = false; viewModel.deleteAccount() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text(stringResource(Res.string.continue_with_google))
+                    Text(stringResource(if (google) Res.string.continue_with_google else Res.string.continue_with_apple))
                 }
             },
             dismissButton = {
@@ -210,29 +217,75 @@ internal fun RestoreStopsPrompt(viewModel: GalwayBusViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(8.dp))
-        GoogleSignInButton(busy = viewModel.accountBusy, onClick = viewModel::signIn)
+        SignInButtons(viewModel)
         AccountErrorText(viewModel)
     }
 }
 
-/** Colours, logo and spacing are set by Google's branding guidelines, not the app's theme. */
 @Composable
-private fun GoogleSignInButton(busy: Boolean, onClick: () -> Unit) {
+private fun SignInButtons(viewModel: GalwayBusViewModel) {
+    var chosen by remember { mutableStateOf<SignInProvider?>(null) }
+    // As wide as each other: Apple doesn't allow its button to be the lesser one
+    Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        viewModel.signInProviders.forEach { provider ->
+            SignInButton(
+                provider = provider,
+                enabled = !viewModel.accountBusy,
+                busy = viewModel.accountBusy && chosen == provider,
+                onClick = { chosen = provider; viewModel.signIn(provider) }
+            )
+        }
+    }
+    if (viewModel.signInProviders.size > 1) {
+        Text(
+            stringResource(Res.string.sign_in_choice),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
+}
+
+/** Colours, logo and spacing are set by Google's and Apple's branding guidelines, not the app's theme. */
+@Composable
+private fun SignInButton(provider: SignInProvider, enabled: Boolean, busy: Boolean, onClick: () -> Unit) {
     val dark = MaterialTheme.colorScheme.surface.isDark()
-    val content = if (dark) Color(0xFFE3E3E3) else Color(0xFF1F1F1F)
+    val google = provider == SignInProvider.GOOGLE
+    val container = when {
+        google -> if (dark) Color(0xFF131314) else Color.White
+        else -> if (dark) Color.White else Color.Black
+    }
+    val content = when {
+        google -> if (dark) Color(0xFFE3E3E3) else Color(0xFF1F1F1F)
+        else -> if (dark) Color.Black else Color.White
+    }
     Surface(
         onClick = onClick,
-        enabled = !busy,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
         shape = CircleShape,
-        color = if (dark) Color(0xFF131314) else Color.White,
+        color = container,
         contentColor = content,
-        border = BorderStroke(1.dp, if (dark) Color(0xFF8E918F) else Color(0xFF747775))
+        border = if (google) BorderStroke(1.dp, if (dark) Color(0xFF8E918F) else Color(0xFF747775)) else null
     ) {
-        Row(Modifier.heightIn(min = 40.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.heightIn(min = 40.dp).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), color = content, strokeWidth = 2.dp)
-            else Image(painterResource(Res.drawable.google_g), contentDescription = null, modifier = Modifier.size(20.dp))
+            else Image(
+                painterResource(if (google) Res.drawable.google_g else Res.drawable.apple_logo),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                colorFilter = if (google) null else ColorFilter.tint(content)
+            )
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(Res.string.sign_in_google), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(
+                stringResource(if (google) Res.string.sign_in_google else Res.string.sign_in_apple),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }
@@ -249,6 +302,7 @@ private fun AccountErrorText(viewModel: GalwayBusViewModel) {
                 AccountError.SIGN_IN -> Res.string.sign_in_failed
                 AccountError.SIGN_OUT -> Res.string.sign_out_failed
                 AccountError.DELETE -> Res.string.delete_account_failed
+                AccountError.OTHER_PROVIDER -> Res.string.account_other_provider
             }
         ),
         style = MaterialTheme.typography.bodyMedium,
