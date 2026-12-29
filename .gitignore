@@ -34,3 +34,4 @@ api-*.json
 
 # Firebase config for Google sign-in (see README); without it the app builds with sign-in hidden
 androidApp/google-services.json
+iosApp/iosApp/GoogleService-Info.plist

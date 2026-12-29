@@ -6,6 +6,12 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		5F1C7D2E9A40B3C6D8E0BFA1 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 5F1C7D2E9A40B3C6D8E0DEA1 /* FirebaseAuth */; };
+		5F1C7D2E9A40B3C6D8E0BFA2 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 5F1C7D2E9A40B3C6D8E0DEA2 /* FirebaseFirestore */; };
+		5F1C7D2E9A40B3C6D8E0BFA3 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 5F1C7D2E9A40B3C6D8E0DEA3 /* GoogleSignIn */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		668C1630784249FE8018C990 /* GalwayBus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GalwayBus.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -41,6 +47,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5F1C7D2E9A40B3C6D8E0BFA1 /* FirebaseAuth in Frameworks */,
+				5F1C7D2E9A40B3C6D8E0BFA2 /* FirebaseFirestore in Frameworks */,
+				5F1C7D2E9A40B3C6D8E0BFA3 /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -85,6 +94,9 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				5F1C7D2E9A40B3C6D8E0DEA1 /* FirebaseAuth */,
+				5F1C7D2E9A40B3C6D8E0DEA2 /* FirebaseFirestore */,
+				5F1C7D2E9A40B3C6D8E0DEA3 /* GoogleSignIn */,
 			);
 			productName = iosApp;
 			productReference = 668C1630784249FE8018C990 /* GalwayBus.app */;
@@ -114,6 +126,10 @@
 			);
 			mainGroup = 05B28DE9AFAADB362F1EE23B;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5F1C7D2E9A40B3C6D8E0ACF1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				5F1C7D2E9A40B3C6D8E0ACF2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 357B8AB5695C8C645A8A8F46 /* Products */;
 			projectDirPath = "";
@@ -368,6 +384,43 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5F1C7D2E9A40B3C6D8E0ACF1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.3.0;
+			};
+		};
+		5F1C7D2E9A40B3C6D8E0ACF2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 10.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		5F1C7D2E9A40B3C6D8E0DEA1 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5F1C7D2E9A40B3C6D8E0ACF1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		5F1C7D2E9A40B3C6D8E0DEA2 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5F1C7D2E9A40B3C6D8E0ACF1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
+		};
+		5F1C7D2E9A40B3C6D8E0DEA3 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5F1C7D2E9A40B3C6D8E0ACF2 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = ED1E923C74CD28CDD96D931A /* Project object */;
 }
