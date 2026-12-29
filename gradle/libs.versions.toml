@@ -7,7 +7,7 @@ mlkit-text = "16.0.1"
 # tools. alpha2 needs beta01 or later (checked against 1.0.0); alpha1 needed alpha13.
 androidx-appfunctions = "1.0.0"
 mlkit-genai-agent = "1.0.0-alpha2"
-markdownRenderer = "0.46.0"
+markdownRenderer = "0.47.0"
 ksp = "2.3.16"
 android-compileSdk = "37"
 android-minSdk = "24"
