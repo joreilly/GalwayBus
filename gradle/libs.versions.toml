@@ -38,7 +38,7 @@ kotlinx-datetime = "0.8.0-0.6.x-compat"
 kotlinx-io = "0.9.3"
 kotlinx-serialization = "1.13.0"
 ktor = "3.6.3"
-maps-compose = "10.0.0"
+maps-compose = "10.1.0"
 # must stay in sync with the composeMultiplatform version above (material3 is released on its own track)
 material3 = "1.13.0"
 mcp = "0.16.0"
