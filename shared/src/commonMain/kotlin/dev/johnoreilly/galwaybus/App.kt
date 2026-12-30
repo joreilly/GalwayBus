@@ -788,7 +788,8 @@ private fun AllBusesPanel(
             modifier = Modifier.fillMaxSize()
         )
         if (feedStale) {
-            NotLiveChip(Modifier.align(Alignment.TopStart).padding(12.dp))
+            // With no buses to describe, the card below says it instead.
+            if (busPositions.isNotEmpty()) NotLiveChip(Modifier.align(Alignment.TopStart).padding(12.dp))
         } else viewModel.allBusesUpdatedMs?.let { updatedMs ->
             Card(
                 modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
@@ -1729,7 +1730,10 @@ private fun FavouritesPanel(
                     viewModel.moveFavourite(from.key as String, target)
                 }
                 // Said once here rather than on every card; a card whose own data is old says so.
-                val updatedMs = favourites.mapNotNull { departuresByStop[it.stopRef]?.updatedMs }.maxOrNull()
+                val boards = favourites.mapNotNull { departuresByStop[it.stopRef] }
+                val updatedMs = boards.mapNotNull { it.updatedMs }.maxOrNull()
+                val timetableOnly = boards.filterNot { it.departures.isNullOrEmpty() }
+                    .let { withTimes -> withTimes.isNotEmpty() && withTimes.all { it.timetableOnly } }
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = listState,
@@ -1739,6 +1743,7 @@ private fun FavouritesPanel(
                     item {
                         val freshness = when {
                             viewModel.isLoadingFavourites -> stringResource(Res.string.updating)
+                            timetableOnly -> stringResource(Res.string.timetable_only)
                             updatedMs != null -> stringResource(Res.string.updated, timeAgoLabel(updatedMs, nowMs))
                             else -> ""
                         }
@@ -2303,7 +2308,7 @@ private fun DetailPane(
                     onSelectDirection = { viewModel.selectDirection(it) },
                     floating = true
                 )
-                if (feedStale) NotLiveChip()
+                if (feedStale) NotLiveChip(hasPositions = busPositions.isNotEmpty())
                 viewModel.selectedRouteBus?.let { bus ->
                     SelectedBusCard(
                         bus = bus,
@@ -2420,10 +2425,10 @@ private fun DirectionSwitcher(
  * The "these markers are not live" chip, shown on a map whose positions came from the backend's
  * last known data rather than a live fetch. Deliberately a chip and not a dialog: the buses on
  * screen are still the best guess available, so the map stays usable and merely stops claiming
- * to be current.
+ * to be current. Without [hasPositions] there are none to describe, so it only says why.
  */
 @Composable
-private fun NotLiveChip(modifier: Modifier = Modifier) {
+private fun NotLiveChip(modifier: Modifier = Modifier, hasPositions: Boolean = true) {
     Card(
         modifier = modifier,
         colors = CardDefaults.cardColors(
@@ -2432,7 +2437,7 @@ private fun NotLiveChip(modifier: Modifier = Modifier) {
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Text(
-            stringResource(Res.string.not_live_positions),
+            stringResource(if (hasPositions) Res.string.not_live_positions else Res.string.live_feed_unavailable),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onErrorContainer,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -2869,6 +2874,14 @@ private fun StopDeparturesSection(
                     }
                 }
             }
+        }
+        if (board.timetableOnly) {
+            Text(
+                stringResource(Res.string.timetable_only),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp)
+            )
         }
         // Refreshes have been failing long enough for the times above to mislead.
         board.updatedMs?.takeIf { nowMs - it > STALE_AFTER_MS }?.let { updatedMs ->

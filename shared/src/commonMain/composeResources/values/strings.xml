@@ -93,6 +93,7 @@
     <string name="notifying">Notifying you %1$d min before</string>
     <string name="stop_notifying">Stop</string>
     <string name="notifications_blocked">Turn on notifications for Galway Bus in Settings</string>
+    <string name="timetable_only">Timetable times, live updates unavailable</string>
     <string name="timetabled">Timetabled</string>
     <string name="bus_alert_away">%1$s is %2$d min from %3$s</string>
     <string name="bus_alert_due">%1$s is due at %2$s</string>

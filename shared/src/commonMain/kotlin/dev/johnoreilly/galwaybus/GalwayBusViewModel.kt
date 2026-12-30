@@ -64,11 +64,19 @@ data class StopBoard(
     /** The latest fetch failed; the next successful one clears it. */
     val failed: Boolean = false,
     /** When [departures] was fetched. */
-    val updatedMs: Long? = null
+    val updatedMs: Long? = null,
+    /** The live feed is down and [departures] are the timetable's times alone. */
+    val timetableOnly: Boolean = false
 ) {
     /** The board after a fetch that returned [fetched], or null if it failed. */
-    internal fun after(fetched: List<DepartureTime>?): StopBoard =
-        if (fetched != null) StopBoard(fetched, updatedMs = nowEpochMilliseconds()) else copy(failed = true)
+    internal fun after(fetched: GalwayBusRepository.StopDepartures?): StopBoard =
+        if (fetched != null) StopBoard(
+            fetched.times,
+            updatedMs = nowEpochMilliseconds(),
+            // Early in an outage the backend still sends the last delays it knew.
+            timetableOnly = isMeaningfullyStale(fetched.stale, fetched.staleSeconds) &&
+                fetched.times.isNotEmpty() && fetched.times.none { it.isLive }
+        ) else copy(failed = true)
 }
 
 class GalwayBusViewModel(
@@ -414,8 +422,8 @@ class GalwayBusViewModel(
     }
 
     /** A stop's departures, or null if they couldn't be fetched. */
-    private suspend fun fetchDepartures(stopRef: String): List<DepartureTime>? = try {
-        repository.getStopDeparturesWithLive(stopRef).times
+    private suspend fun fetchDepartures(stopRef: String): GalwayBusRepository.StopDepartures? = try {
+        repository.getStopDeparturesWithLive(stopRef)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -686,7 +694,7 @@ class GalwayBusViewModel(
         val stopRef = trackedStopRef ?: return
         while (true) {
             // Gone from the board (the bus has left) or fetch failed: keep the last known time.
-            val fresh = fetchDepartures(stopRef)?.firstOrNull { it.tripId == tripId }
+            val fresh = fetchDepartures(stopRef)?.times?.firstOrNull { it.tripId == tripId }
             val current = trackedDeparture
             if (fresh != null && current?.tripId == tripId && trackedStopRef == stopRef) {
                 // A refresh that can't place the vehicle doesn't unlearn which one it is.

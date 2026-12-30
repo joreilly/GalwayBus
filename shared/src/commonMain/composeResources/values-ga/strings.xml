@@ -97,6 +97,7 @@
     <string name="notifying">Cuirfear in iúl duit %1$d nóim roimhe</string>
     <string name="stop_notifying">Stop</string>
     <string name="notifications_blocked">Cuir fógraí do Galway Bus ar siúl sna Socruithe</string>
+    <string name="timetable_only">Amanna ón gclár ama, níl nuashonruithe beo ar fáil</string>
     <string name="timetabled">De réir an chláir ama</string>
     <string name="bus_alert_away">Tá an %1$s %2$d nóim ó %3$s</string>
     <string name="bus_alert_due">Tá an %1$s ag teacht go %2$s</string>
