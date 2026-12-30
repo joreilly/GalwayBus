@@ -18,8 +18,9 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Route 402"
     timeout: 30000
+# "Last updated … — retrying" while NTA's live feed is down, which isn't the app's failure
 - extendedWaitUntil:
-    visible: "Updated.*"
+    visible: "(Updated|Last updated).*"
     timeout: 30000
 # The text is up before the map has drawn its tiles and markers; wait for the map's first full
 # render (Android exposes it as "Map loaded") and for the camera to settle on the route.
