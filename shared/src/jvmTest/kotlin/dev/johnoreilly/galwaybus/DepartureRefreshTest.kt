@@ -28,6 +28,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Departures on screen follow the backend, and a failed fetch never reads as "nothing due". */
 class DepartureRefreshTest {
@@ -105,6 +106,40 @@ class DepartureRefreshTest {
         waitUntil { viewModel.mapStopDepartures.value.failed }
         assertEquals("T1", viewModel.mapStopDepartures.value.departures?.single()?.tripId)
         viewModel.clearMapStop()
+    }
+
+    /** [board] during an outage; without [delaySeconds], as when the backend has no live data left. */
+    private fun outageBoard(delaySeconds: Int?, staleSeconds: Int?): String {
+        val at = Instant.ofEpochSecond(Instant.now().epochSecond + 300)
+        return """{"times":[{"display_name":"City","timetable_id":"401","depart_timestamp":"$at",""" +
+            """"delaySeconds":$delaySeconds,"tripId":"T1"}],"stale":true,"staleSeconds":$staleSeconds}"""
+    }
+
+    @Test
+    fun `timetable times are owned up to during an outage, until live ones return`() = runBlocking {
+        stopBody = outageBoard(delaySeconds = null, staleSeconds = null)
+        val viewModel = viewModel()
+        viewModel.selectMapStop(stop)
+        waitUntil { viewModel.mapStopDepartures.value.timetableOnly }
+        assertEquals(1, viewModel.mapStopDepartures.value.departures?.size)
+
+        stopBody = board("T1", delaySeconds = 60)
+        waitUntil { !viewModel.mapStopDepartures.value.timetableOnly }
+        viewModel.clearMapStop()
+    }
+
+    @Test
+    fun `a missed poll, or delays still in hand, are not timetable times`() {
+        fun boardFor(delaySeconds: Int?, stale: Boolean, staleSeconds: Long?) = StopBoard().after(
+            GalwayBusRepository.StopDepartures(
+                listOf(DepartureTime("City", "401", null, delaySeconds, "T1")), stale, staleSeconds
+            )
+        )
+        assertFalse(boardFor(null, stale = false, staleSeconds = null).timetableOnly)
+        assertFalse(boardFor(null, stale = true, staleSeconds = 20).timetableOnly)
+        assertFalse(boardFor(60, stale = true, staleSeconds = 200).timetableOnly)
+        assertFalse(StopBoard().after(GalwayBusRepository.StopDepartures(emptyList(), stale = true)).timetableOnly)
+        assertTrue(boardFor(null, stale = true, staleSeconds = 200).timetableOnly)
     }
 
     @Test
