@@ -1,11 +1,26 @@
 name: Build and Publish
 
-# configure manual trigger
+# Deploys whenever main changes something the web app is built from; can also be run by hand
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'webApp/**'
+      - 'shared/**'
+      - 'kotlin-js-store/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/build-and-publish-web.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# Let a running deploy finish rather than cancelling it halfway through publishing
+concurrency:
+  group: publish-web-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
