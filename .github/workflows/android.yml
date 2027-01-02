@@ -40,6 +40,11 @@ jobs:
     - name: Build with Gradle
       run: ./gradlew :androidApp:assembleDebug
 
+    # Nothing else in CI builds or packages this, and a dependency bump can break it without
+    # failing compilation (two jars with the same name in lib/)
+    - name: Package MCP server
+      run: ./gradlew :mcp-server:assemble
+
   # Launch the app on an emulator and run the Maestro flow shared with the iOS app
   maestro:
     runs-on: ubuntu-latest
