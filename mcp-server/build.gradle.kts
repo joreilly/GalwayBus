@@ -24,11 +24,19 @@ application {
     mainClass = "MainKt"
 }
 
-// The shared module pulls the same lifecycle-runtime-compose jar in under two coordinates, which
-// the `application` plugin's distTar/distZip refuse to package without being told what to do.
-// Only the archive tasks need this; shadowJar does its own merging.
-tasks.withType<AbstractArchiveTask>().configureEach {
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+// Some of JetBrains' Compose runtime and lifecycle desktop artifacts are empty redirects to Google's
+// androidx ones and share their jar names, so lib/ would hold each name twice and distZip/distTar
+// fail. Leave the empty redirects out; Google's jars carry the classes. Don't use a blanket
+// duplicatesStrategy here: it can keep the empty jar. shadowJar does its own merging.
+distributions {
+    main {
+        contents {
+            exclude {
+                it.file.path.contains("${File.separator}org.jetbrains.compose.runtime${File.separator}") ||
+                    it.file.path.contains("${File.separator}org.jetbrains.androidx.lifecycle${File.separator}")
+            }
+        }
+    }
 }
 
 tasks.shadowJar {
